@@ -6,3 +6,4 @@ dist
 .env.*
 .firebase/
 *.patch
+.env*

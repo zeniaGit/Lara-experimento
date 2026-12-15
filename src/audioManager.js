@@ -255,6 +255,42 @@ class SoundManager {
     }, 450);
   }
 
+  playClockChime() {
+    if (!this.fxEnabled) return;
+    const ctx = this.getAudioContext();
+    if (!ctx || ctx.state !== 'running') {
+      if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {});
+      return;
+    }
+
+    const now = ctx.currentTime;
+    const master = ctx.createGain();
+    master.gain.setValueAtTime(0.32, now);
+    master.connect(ctx.destination);
+
+    // Cuatro notas ascendentes con armónicos suaves, como una campanilla.
+    const notes = [1046.5, 1318.51, 1567.98, 2093];
+    notes.forEach((frequency, index) => {
+      const start = now + index * 0.085;
+      const duration = index === notes.length - 1 ? 0.9 : 0.62;
+      [[1, 0.15], [2.4, 0.035], [3.7, 0.014]].forEach(([partial, volume]) => {
+        const bell = ctx.createOscillator();
+        const envelope = ctx.createGain();
+        bell.type = 'sine';
+        bell.frequency.setValueAtTime(frequency * partial, start);
+        envelope.gain.setValueAtTime(0.0001, start);
+        envelope.gain.exponentialRampToValueAtTime(volume, start + 0.008);
+        envelope.gain.exponentialRampToValueAtTime(0.0001, start + duration * (partial === 1 ? 1 : 0.55));
+        bell.connect(envelope);
+        envelope.connect(master);
+        bell.start(start);
+        bell.stop(start + duration);
+      });
+    });
+
+    setTimeout(() => master.disconnect(), 1450);
+  }
+
   // Impacto de bola de cristal en caja de madera (Modo Relax / Caja de bolas):
   // 1. Resonancia de madera (knock cálido percusivo ~200-260Hz)
   // 2. Tintineo cristalino brillante (~2400-3200Hz) con armónico de canica

@@ -147,11 +147,11 @@ function candidateAngles({ targets, bounds, radius, origin }) {
 }
 
 // Solo se ofrecen letras cuyo primer impacto es un objetivo real.
-export function availableLetters(scene) {
+export function availableLetters(scene, canSelectTarget = () => true) {
   const letters = new Set();
   for (const angle of candidateAngles(scene)) {
     const { hit } = traceShot({ ...scene, angle });
-    if (hit) letters.add(hit.char);
+    if (hit && canSelectTarget(hit)) letters.add(hit.char);
   }
   return [...letters];
 }

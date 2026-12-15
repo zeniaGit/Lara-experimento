@@ -1280,13 +1280,9 @@ function updateRankingTabsUI(selectedLevel) {
 }
 
 function openGameOverModal() {
-  if (isGyroActive && relaxChallenge.state === 'won') {
-    if (goTitle) goTitle.textContent = '¡RETO DE PINTAR SUPERADO!';
-    const t1 = relaxChallenge.stepTimes[0].toFixed(1);
-    const t2 = relaxChallenge.stepTimes[1].toFixed(1);
-    const t3 = relaxChallenge.stepTimes[2].toFixed(1);
-    const totalT = (relaxChallenge.stepTimes[0] + relaxChallenge.stepTimes[1] + relaxChallenge.stepTimes[2]).toFixed(1);
-    goSummary.textContent = `${relaxChallenge.score} puntos · Total ${totalT}s (Reto 1: ${t1}s · Reto 2: ${t2}s · Reto 3: ${t3}s)`;
+  if (isGyroActive && paintChallenge.state === 'won') {
+    if (goTitle) goTitle.textContent = '¡TODAS LAS LETRAS PINTADAS!';
+    goSummary.textContent = `${paintChallenge.score} puntos · ${paintChallenge.totalTime.toFixed(1)}s · ${paintChallenge.tiles.length} letras coloreadas`;
     clearFormError(scoreSaveError);
     formScore.hidden = false;
     rankingBox.hidden = true;
@@ -1348,7 +1344,7 @@ formScore.addEventListener('submit', async (e) => {
   const name = inputPlayerName.value.trim().toUpperCase();
   if (!name) return;
 
-  const isPaint = isGyroActive && relaxChallenge.state === 'won';
+  const isPaint = isGyroActive && paintChallenge.state === 'won';
   if (!isPaint && game.state !== 'finished') return;
 
   clearFormError(scoreSaveError);
@@ -1362,10 +1358,8 @@ formScore.addEventListener('submit', async (e) => {
   }
 
   const lvl = isPaint ? 'pintar' : (game.level || getCurrentLevel());
-  const score = isPaint ? relaxChallenge.score : game.score;
-  const time = isPaint
-    ? relaxChallenge.stepTimes[0] + relaxChallenge.stepTimes[1] + relaxChallenge.stepTimes[2]
-    : game.elapsed;
+  const score = isPaint ? paintChallenge.score : game.score;
+  const time = isPaint ? paintChallenge.totalTime : game.elapsed;
 
   const submitBtn = formScore.querySelector('button[type="submit"]');
   if (submitBtn) {
@@ -1400,7 +1394,7 @@ formScore.addEventListener('submit', async (e) => {
 btnPlayAgain.addEventListener('click', () => {
   closeGameOverModal();
   if (isGyroActive) {
-    startRelaxChallenge();
+    startPaintGame();
   } else {
     startFallingSequence();
   }
@@ -1719,12 +1713,13 @@ function render(currentTime = performance.now()) {
     const dt = Math.min(Math.max(currentTime - lastRenderTime, 8), 33);
     lastRenderTime = currentTime;
 
+    if (isGyroActive) {
+      requestAnimationFrame(render);
+      return;
+    }
+
     Engine.update(engine, dt);
     containLetters();
-    if (isGyroActive) {
-      updateRelaxMarblesPhysics(dt);
-      updateRelaxChallengeFrame();
-    }
     if (canPlayCannon()) updateSpecialBrick(dt, currentTime);
     cannon.update(dt);
     updateTrampolinePhysics();
@@ -1864,7 +1859,6 @@ function render(currentTime = performance.now()) {
 
     drawGame(ctx);
     cannon.draw(ctx);
-    drawRelaxChallengeHUD(ctx);
 
     // 4. Dibujar Letras Físicas
     for (let body of letterBodies) {
@@ -1921,7 +1915,6 @@ function onPointerDown(e) {
   if (!Number.isFinite(pos.x) || !Number.isFinite(pos.y)) return;
 
   const hitPad = 18;
-  let touchedLetter = false;
   for (let body of letterBodies) {
     const b = body.bounds;
     if (
@@ -1939,17 +1932,7 @@ function onPointerDown(e) {
       if (e.cancelable && e.type && e.type.startsWith('touch')) {
         e.preventDefault();
       }
-      touchedLetter = true;
       break;
-    }
-  }
-
-  // Si estamos en modo relax y no se tocó una letra, permitir inclinar la caja deslizando la pantalla
-  if (isGyroActive && !touchedLetter) {
-    isVirtualTilting = true;
-    virtualTiltStart = { x: pos.x, y: pos.y };
-    if (e.cancelable && e.type && e.type.startsWith('touch')) {
-      e.preventDefault();
     }
   }
 }
@@ -1986,20 +1969,9 @@ function onPointerMove(e) {
     return;
   }
 
-  // Inclinación virtual deslizando el dedo o ratón en modo relax
-  if (isGyroActive && isVirtualTilting) {
-    if (e.cancelable && e.type && e.type.startsWith('touch')) {
-      e.preventDefault();
-    }
-    const dx = (pos.x - virtualTiltStart.x) / (width * 0.28);
-    const dy = (pos.y - virtualTiltStart.y) / (height * 0.28);
-    targetTilt.x = Math.max(-1.2, Math.min(1.2, dx));
-    targetTilt.y = Math.max(-1.2, Math.min(1.2, dy));
-  }
 }
 
 function onPointerUp() {
-  isVirtualTilting = false;
   if (draggedBody) {
     let vx = 0;
     let vy = 0;
@@ -2032,541 +2004,273 @@ canvas.addEventListener('touchstart', onPointerDown, { passive: false });
 window.addEventListener('touchmove', onPointerMove, { passive: false });
 window.addEventListener('touchend', onPointerUp);
 
-// --- GESTIÓN DE TOGGLE: MODO PINTAR (GIROSCOPIO) O ROMPER (BREAKOUT) ---
+// --- Selector entre los modos Pintar y Romper ---
 const toggleGyro = document.getElementById('toggle-gyro');
 
 let isGyroActive = false;
-let targetTilt = { x: 0, y: 0.9 };
-let currentTilt = { x: 0, y: 0.9 };
-let lastBeta = null;
-let lastGamma = null;
-let lastOrientTime = 0;
-let lastMotionSample = null;
-let isVirtualTilting = false;
-let virtualTiltStart = { x: 0, y: 0 };
-let relaxToastTimeout = null;
 
-// RETO DE PINTAR EN MODO GIROSCOPIO (3 RETOS CONTRARRELOJ)
-let relaxChallenge = {
+// Modo Pintar: paleta y pincel para colorear directamente las letras.
+const PAINT_COLORS = [
+  { name: 'morado', label: 'Morado', swatch: '#a55eea', ink: '#7132a5', tint: '#efe4ff' },
+  { name: 'amarillo', label: 'Amarillo', swatch: '#fed330', ink: '#795b00', tint: '#fff5cc' },
+  { name: 'verde', label: 'Verde', swatch: '#26de81', ink: '#147a4a', tint: '#ddf9eb' },
+  { name: 'azul', label: 'Azul', swatch: '#45aaf2', ink: '#1a5d9c', tint: '#e1f3ff' },
+  { name: 'rojo', label: 'Rojo', swatch: '#fc5c65', ink: '#b52d38', tint: '#ffeaec' },
+];
+
+const paintPanel = document.getElementById('paint-game');
+const paintBoard = document.getElementById('paint-letter-board');
+const paintCount = document.getElementById('paint-progress-count');
+const paintTaskTitle = document.getElementById('paint-task-title');
+const paintTaskHint = document.getElementById('paint-task-hint');
+const paintCurrentColor = document.getElementById('paint-current-color');
+const paintUndoButton = document.getElementById('paint-undo');
+const paintClearButton = document.getElementById('paint-clear');
+const paintFinishButton = document.getElementById('paint-finish');
+const paintLive = document.getElementById('paint-live');
+const paintColorButtons = [...document.querySelectorAll('.paint-color-btn')];
+
+const paintChallenge = {
   active: false,
-  state: 'idle', // 'idle', 'playing', 'won'
-  step: 1, // 1, 2, 3
-  targetBody: null,
-  targetChar: '',
-  targetColor: null, // { name, color, r, g, b }
-  stepStartTime: 0,
-  stepTimeLimit: 0,
-  stepTimes: [0, 0, 0],
-  lockedBodies: [],
+  state: 'idle',
+  tiles: [],
+  history: [],
+  selectedColor: 'morado',
+  startedAt: 0,
+  totalTime: 0,
   score: 0,
 };
 
-function showRelaxToast(title, desc) {
-  const popup = document.getElementById('relax-popup');
-  if (!popup) return;
-  const titleEl = popup.querySelector('.diff-level');
-  const descEl = popup.querySelector('.diff-sub');
-  if (title && titleEl) titleEl.textContent = title;
-  if (desc && descEl) descEl.textContent = desc;
+let paintPointerId = null;
 
-  if (relaxToastTimeout) clearTimeout(relaxToastTimeout);
-  popup.hidden = false;
-  requestAnimationFrame(() => {
-    popup.classList.add('visible');
-  });
-  relaxToastTimeout = setTimeout(() => {
-    popup.classList.remove('visible');
-    setTimeout(() => {
-      popup.hidden = true;
-    }, 250);
-  }, 3500);
+function selectedPaintColor() {
+  return PAINT_COLORS.find((color) => color.name === paintChallenge.selectedColor) || PAINT_COLORS[0];
 }
+
+function updatePaintProgress() {
+  const paintedCount = paintChallenge.tiles.filter((tile) => tile.colorName).length;
+  const total = paintChallenge.tiles.length;
+  if (paintCount) paintCount.textContent = `${paintedCount} / ${total}`;
+  if (paintUndoButton) paintUndoButton.disabled = paintChallenge.history.length === 0 || paintChallenge.state !== 'playing';
+  if (paintClearButton) {
+    paintClearButton.disabled = paintedCount === 0 && paintChallenge.state === 'playing';
+    paintClearButton.textContent = paintChallenge.state === 'won' ? 'Volver a pintar' : 'Borrar colores';
+  }
+  if (paintFinishButton) {
+    paintFinishButton.disabled = paintedCount !== total || total === 0 || paintChallenge.state !== 'playing';
+    paintFinishButton.textContent = paintChallenge.state === 'won' ? '¡Obra terminada!' : '¡Terminé!';
+  }
+  if (paintCurrentColor) {
+    const color = selectedPaintColor();
+    paintCurrentColor.querySelector('span:last-child').textContent = color.label;
+    paintCurrentColor.querySelector('.paint-current-dot').style.setProperty('--swatch-color', color.swatch);
+  }
+}
+
+function paintTile(tile, colorName = paintChallenge.selectedColor, { saveHistory = true } = {}) {
+  if (!tile || !paintChallenge.active || paintChallenge.state !== 'playing') return false;
+  const color = PAINT_COLORS.find((entry) => entry.name === colorName);
+  if (!color || tile.colorName === colorName) return false;
+
+  if (saveHistory) paintChallenge.history.push({ tile, previousColor: tile.colorName });
+  tile.colorName = colorName;
+  tile.button.classList.add('is-painted');
+  tile.button.style.setProperty('--tile-color', color.swatch);
+  tile.button.style.setProperty('--tile-ink', color.ink);
+  tile.button.style.setProperty('--tile-tint', color.tint);
+  tile.button.setAttribute('aria-label', `Letra ${tile.char} de ${tile.word}, pintada de ${color.label}`);
+  soundManager.playGlitter();
+  if (paintLive) paintLive.textContent = `${tile.char}, pintada de ${color.label}`;
+  updatePaintProgress();
+  return true;
+}
+
+function renderPaintBoard() {
+  if (!paintBoard) return;
+  paintBoard.replaceChildren();
+  paintChallenge.tiles = [];
+  const activeWords = wordsList.filter((word) => word.active);
+  const words = activeWords.length ? activeWords : [wordsList[0]];
+
+  words.forEach((word) => {
+    const row = document.createElement('div');
+    row.className = 'paint-word-row';
+    const label = document.createElement('span');
+    label.className = 'paint-word-label';
+    label.textContent = word.text;
+    row.appendChild(label);
+
+    [...word.text].forEach((char, index) => {
+      const tile = { char, word: word.text, colorName: null, button: null };
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'paint-letter-tile';
+      button.textContent = char;
+      button.setAttribute('aria-label', `Letra ${char} de ${word.text}, sin pintar`);
+      button.dataset.tileIndex = String(paintChallenge.tiles.length);
+      button.dataset.letterIndex = String(index);
+      tile.button = button;
+      paintChallenge.tiles.push(tile);
+      row.appendChild(button);
+    });
+
+    paintBoard.appendChild(row);
+  });
+  updatePaintProgress();
+}
+
+function startPaintGame() {
+  paintChallenge.active = true;
+  paintChallenge.state = 'playing';
+  paintChallenge.history = [];
+  paintChallenge.selectedColor = 'morado';
+  paintChallenge.startedAt = performance.now();
+  paintChallenge.totalTime = 0;
+  paintChallenge.score = 0;
+  paintPointerId = null;
+  paintPanel.hidden = false;
+  document.body.classList.add('paint-mode');
+  paintTaskTitle.textContent = 'Tu pincel está listo';
+  paintTaskHint.textContent = 'Elige un color y pinta todas las letras. Puedes deslizar por ellas.';
+  paintLive.textContent = '';
+  paintColorButtons.forEach((button) => {
+    button.setAttribute('aria-pressed', String(button.dataset.color === paintChallenge.selectedColor));
+  });
+  renderPaintBoard();
+}
+
+paintColorButtons.forEach((button) => {
+  button.addEventListener('click', () => {
+    if (!paintChallenge.active || paintChallenge.state !== 'playing') return;
+    paintChallenge.selectedColor = button.dataset.color;
+    paintColorButtons.forEach((candidate) => {
+      candidate.setAttribute('aria-pressed', String(candidate === button));
+    });
+    paintTaskTitle.textContent = `${selectedPaintColor().label} listo para usar`;
+    paintTaskHint.textContent = 'Toca una letra o desliza el pincel por varias.';
+    updatePaintProgress();
+  });
+});
+
+paintBoard?.addEventListener('pointerdown', (event) => {
+  const button = event.target.closest('.paint-letter-tile');
+  if (!button || !event.isPrimary || (event.pointerType === 'mouse' && event.button !== 0)) return;
+  paintPointerId = event.pointerId;
+  event.preventDefault();
+  paintTile(paintChallenge.tiles[Number(button.dataset.tileIndex)]);
+});
+
+paintBoard?.addEventListener('pointerover', (event) => {
+  if (paintPointerId !== event.pointerId) return;
+  const button = event.target.closest('.paint-letter-tile');
+  if (button) paintTile(paintChallenge.tiles[Number(button.dataset.tileIndex)]);
+});
+
+paintBoard?.addEventListener('click', (event) => {
+  const button = event.target.closest('.paint-letter-tile');
+  if (!button || event.detail !== 0) return; // Teclado/tecnología de asistencia; el puntero pinta al apoyarse.
+  paintTile(paintChallenge.tiles[Number(button.dataset.tileIndex)]);
+});
+
+window.addEventListener('pointerup', (event) => {
+  if (paintPointerId === event.pointerId) paintPointerId = null;
+});
+window.addEventListener('pointercancel', () => { paintPointerId = null; });
+
+paintUndoButton?.addEventListener('click', () => {
+  const action = paintChallenge.history.pop();
+  if (!action) return;
+  action.tile.colorName = action.previousColor;
+  if (action.previousColor) {
+    const color = PAINT_COLORS.find((entry) => entry.name === action.previousColor);
+    action.tile.button.classList.add('is-painted');
+    action.tile.button.style.setProperty('--tile-color', color.swatch);
+    action.tile.button.style.setProperty('--tile-ink', color.ink);
+    action.tile.button.style.setProperty('--tile-tint', color.tint);
+    action.tile.button.setAttribute('aria-label', `Letra ${action.tile.char} de ${action.tile.word}, pintada de ${color.label}`);
+  } else {
+    action.tile.button.classList.remove('is-painted');
+    action.tile.button.removeAttribute('style');
+    action.tile.button.setAttribute('aria-label', `Letra ${action.tile.char} de ${action.tile.word}, sin pintar`);
+  }
+  updatePaintProgress();
+});
+
+paintClearButton?.addEventListener('click', () => {
+  if (paintChallenge.state === 'won') return startPaintGame();
+  paintChallenge.tiles.forEach((tile) => {
+    tile.colorName = null;
+    tile.button.classList.remove('is-painted');
+    tile.button.removeAttribute('style');
+    tile.button.setAttribute('aria-label', `Letra ${tile.char} de ${tile.word}, sin pintar`);
+  });
+  paintChallenge.history = [];
+  paintTaskTitle.textContent = 'Todo listo para empezar';
+  paintTaskHint.textContent = 'Elige un color y pinta las letras a tu gusto.';
+  updatePaintProgress();
+});
+
+paintFinishButton?.addEventListener('click', () => {
+  const paintedCount = paintChallenge.tiles.filter((tile) => tile.colorName).length;
+  if (paintChallenge.state !== 'playing' || paintedCount !== paintChallenge.tiles.length || paintedCount === 0) return;
+  paintChallenge.state = 'won';
+  paintChallenge.totalTime = Math.max(0.1, (performance.now() - paintChallenge.startedAt) / 1000);
+  const varietyBonus = new Set(paintChallenge.tiles.map((tile) => tile.colorName)).size * 100;
+  const speedBonus = Math.max(0, Math.round((120 - paintChallenge.totalTime) * 4));
+  paintChallenge.score = 1000 + varietyBonus + speedBonus;
+  paintTaskTitle.textContent = '¡Qué bonito! Has pintado todas las letras.';
+  paintTaskHint.textContent = 'Tu obra está lista. Guarda tu resultado en el ranking.';
+  paintLive.textContent = '¡Muy bien! Has pintado todas las letras.';
+  updatePaintProgress();
+  soundManager.playVictory();
+  openGameOverModal();
+});
 
 function updateFooterHint() {
   const hintEl = document.querySelector('.hint');
   const tickerText = document.querySelector('.ticker-text');
   if (!hintEl) return;
   if (isGyroActive) {
-    hintEl.innerHTML = '🎨 <strong>Modo Pintar:</strong> ¡Inclina la pantalla con pulso para pintar las 3 letras!';
-    if (tickerText) tickerText.textContent = '✦ RETO PINTAR: INCLINA EL MÓVIL Y LLEVA LA LETRA AL COLOR ✦';
+    hintEl.textContent = 'Elige un color y pasa el pincel por las letras.';
+    if (tickerText) tickerText.textContent = '✦ TALLER DE LETRAS · COLOREA CON TU PALETA ✦';
   } else {
     hintEl.textContent = 'Mantén, desliza para apuntar y suelta para disparar.';
     if (tickerText) tickerText.textContent = '✦ JUEGA HASTA QUE TU MAMI O PAPI TE DEJE ✦';
   }
 }
 
-function wakeAllLetters() {
-  letterBodies.forEach(b => {
-    Matter.Sleeping.set(b, false);
-    b.frictionAir = 0.0006;
-    b.restitution = 0.86;
-    b.friction = 0.018;
-    Body.setVelocity(b, {
-      x: (Math.random() - 0.5) * 8,
-      y: -6 - Math.random() * 4,
-    });
-  });
-}
+function enableGyro() {
+  cannon.setEnabled(false);
+  document.body.classList.remove('romper-cannon');
+  clearDropTimeouts();
+  draggedBody = null;
+  dragHistory = [];
+  isGyroActive = true;
+  toggleGyro.classList.add('active');
+  toggleGyro.title = 'Modo actual: Pintar (clic para cambiar a Romper)';
+  toggleGyro.setAttribute('aria-label', 'Modo actual: Pintar; activa para cambiar a Romper');
 
-function startRelaxChallenge() {
-  relaxChallenge.active = true;
-  relaxChallenge.state = 'playing';
-  relaxChallenge.step = 1;
-  relaxChallenge.stepTimes = [0, 0, 0];
-  relaxChallenge.lockedBodies = [];
-  relaxChallenge.score = 0;
-
-  letterBodies.forEach(b => {
-    b.isColorLocked = false;
-    b.colorContactTimes = { morado: 0, amarillo: 0, verde: 0, azul: 0, rojo: 0 };
-    b.currentColorRgb = [255, 255, 255];
-  });
-
-  wakeAllLetters();
-  startRelaxStep(1);
-}
-
-function startRelaxStep(step) {
-  relaxChallenge.step = step;
-
-  // Letras disponibles que no hayan sido bloqueadas todavía
-  const candidates = letterBodies.filter(b => !relaxChallenge.lockedBodies.includes(b));
-  const targetBody = candidates.length > 0
-    ? candidates[Math.floor(Math.random() * candidates.length)]
-    : letterBodies[Math.floor(Math.random() * letterBodies.length)];
-
-  // Color objetivo de las 5 esferas del pentágono
-  const targetColor = COLOR_POINTS[Math.floor(Math.random() * COLOR_POINTS.length)];
-
-  relaxChallenge.targetBody = targetBody;
-  relaxChallenge.targetChar = targetBody ? targetBody.char : 'A';
-  relaxChallenge.targetColor = targetColor;
-  relaxChallenge.stepStartTime = performance.now();
-
-  if (step === 1) {
-    relaxChallenge.stepTimeLimit = 0;
-    showRelaxToast(
-      '🎨 RETO 1 DE 3 · PINTAR',
-      `Mueve con cuidado: ¡Pinta la letra "${relaxChallenge.targetChar}" de color ${targetColor.name.toUpperCase()}!`
-    );
-  } else if (step === 2) {
-    relaxChallenge.stepTimeLimit = relaxChallenge.stepTimes[0];
-    showRelaxToast(
-      '⚡ RETO 2 DE 3 · CONTRARRELOJ',
-      `¡Pinta la letra "${relaxChallenge.targetChar}" en ${targetColor.name.toUpperCase()} en menos de ${relaxChallenge.stepTimeLimit.toFixed(1)}s!`
-    );
-  } else if (step === 3) {
-    relaxChallenge.stepTimeLimit = relaxChallenge.stepTimes[1];
-    showRelaxToast(
-      '🔥 RETO 3 DE 3 · ¡MÁXIMA PRECISIÓN!',
-      `¡Pinta la letra "${relaxChallenge.targetChar}" en ${targetColor.name.toUpperCase()} en menos de ${relaxChallenge.stepTimeLimit.toFixed(1)}s!`
-    );
-  }
-}
-
-function updateRelaxChallengeFrame() {
-  if (!relaxChallenge.active || relaxChallenge.state !== 'playing') return;
-  const now = performance.now();
-  const elapsed = (now - relaxChallenge.stepStartTime) / 1000;
-
-  // Opción A: si supera el tiempo en reto 2 o 3, avisar y reiniciar intento de ese reto
-  if (relaxChallenge.stepTimeLimit > 0 && elapsed > relaxChallenge.stepTimeLimit) {
-    soundManager.playWoodGlassHit(0.6);
-    showRelaxToast(
-      '⏰ ¡TIEMPO AGOTADO!',
-      `Tardaste más de ${relaxChallenge.stepTimeLimit.toFixed(1)}s. ¡Inténtalo de nuevo más rápido!`
-    );
-    relaxChallenge.stepStartTime = performance.now();
-    return;
-  }
-
-  // Comprobar si la letra objetivo toca la esfera de color requerida
-  if (relaxChallenge.targetBody && relaxChallenge.targetColor) {
-    const targetPt = pentagonNodes.find(p => p.name === relaxChallenge.targetColor.name);
-    if (targetPt && Matter.Bounds.contains(relaxChallenge.targetBody.bounds, { x: targetPt.x, y: targetPt.y })) {
-      onRelaxStepSuccess(elapsed);
-    }
-  }
-}
-
-function onRelaxStepSuccess(elapsed) {
-  soundManager.playGlitter();
-  const body = relaxChallenge.targetBody;
-  const col = relaxChallenge.targetColor;
-
-  if (body) {
-    body.isColorLocked = true;
-    body.currentColorRgb = [col.r, col.g, col.b];
-    if (!relaxChallenge.lockedBodies.includes(body)) {
-      relaxChallenge.lockedBodies.push(body);
-    }
-  }
-
-  const currentStep = relaxChallenge.step;
-  relaxChallenge.stepTimes[currentStep - 1] = Math.max(0.1, elapsed);
-
-  if (currentStep < 3) {
-    startRelaxStep(currentStep + 1);
-  } else {
-    // Reto de los 3 bolines superado
-    relaxChallenge.state = 'won';
-    const t1 = relaxChallenge.stepTimes[0];
-    const t2 = relaxChallenge.stepTimes[1];
-    const t3 = relaxChallenge.stepTimes[2];
-    const totalTime = t1 + t2 + t3;
-
-    const speedBonus = Math.max(0, Math.round((30 - totalTime) * 60));
-    const step2Bonus = Math.max(0, Math.round((t1 - t2) * 120));
-    const step3Bonus = Math.max(0, Math.round((t2 - t3) * 180));
-    relaxChallenge.score = 1200 + speedBonus + step2Bonus + step3Bonus;
-
-    soundManager.playVictory();
-    setTimeout(openGameOverModal, 1100);
-  }
-}
-
-function drawRelaxChallengeHUD(ctx) {
-  if (!isGyroActive || !relaxChallenge.active) return;
-  const now = performance.now();
-  const elapsed = relaxChallenge.state === 'playing' ? Math.max(0, (now - relaxChallenge.stepStartTime) / 1000) : 0;
-
-  ctx.save();
-  const hudY = getPlayBounds().top + 18;
-
-  const col = relaxChallenge.targetColor;
-  const colHex = col ? col.color : '#66fcf1';
-  const targetChar = relaxChallenge.targetChar || '';
-  const step = relaxChallenge.step;
-
-  let timeText = `TIEMPO ${elapsed.toFixed(1)}s`;
-  if (relaxChallenge.stepTimeLimit > 0) {
-    const remaining = Math.max(0, relaxChallenge.stepTimeLimit - elapsed);
-    timeText = `TIEMPO ${elapsed.toFixed(1)}s   ·   LÍMITE ${relaxChallenge.stepTimeLimit.toFixed(1)}s (${remaining.toFixed(1)}s rest.)`;
-  }
-
-  // Texto del reto
-  ctx.font = `700 ${width <= 640 ? 11 : 13}px 'Space Grotesk', sans-serif`;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
-  ctx.fillText(`RETO ${step}/3: PINTA '${targetChar}' EN `, width / 2 - 42, hudY);
-
-  ctx.fillStyle = colHex;
-  ctx.shadowColor = colHex;
-  ctx.shadowBlur = 8;
-  const colorNameUpper = (col ? col.name : '').toUpperCase();
-  ctx.fillText(colorNameUpper, width / 2 + 55, hudY);
-  ctx.shadowBlur = 0;
-
-  ctx.font = `500 ${width <= 640 ? 10 : 12}px 'Space Grotesk', sans-serif`;
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.65)';
-  ctx.fillText(timeText, width / 2, hudY + 18);
-
-  ctx.restore();
-
-  // Halo sutil pulsante en la letra objetivo
-  if (relaxChallenge.targetBody && relaxChallenge.state === 'playing') {
-    const tb = relaxChallenge.targetBody;
-    const pulse = 0.5 + 0.5 * Math.sin(now * 0.008);
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(tb.position.x, tb.position.y, tb.size * (0.62 + pulse * 0.16), 0, Math.PI * 2);
-    ctx.strokeStyle = colHex;
-    ctx.lineWidth = 2.5;
-    ctx.shadowColor = colHex;
-    ctx.shadowBlur = 12 * pulse;
-    ctx.stroke();
-    ctx.restore();
-  }
-}
-
-// FÓRMULA DE BOLINES: Aceleración continua por fotograma de plano inclinado + rodamiento angular
-function updateRelaxMarblesPhysics(dt) {
-  if (!isGyroActive) return;
-
-  const dtNorm = Math.min(2.5, Math.max(0.5, dt / 16.6));
-  const lerpFactor = Math.min(1, 0.08 * dtNorm);
-  currentTilt.x += (targetTilt.x - currentTilt.x) * lerpFactor;
-  currentTilt.y += (targetTilt.y - currentTilt.y) * lerpFactor;
-
-  // Aceleración continua en px/frame: suave y controlable según la inclinación
-  const accelPower = 0.30 * dtNorm;
-  const maxSpeed = 22;
-
-  for (const b of letterBodies) {
-    if (b === draggedBody) continue;
-    Matter.Sleeping.set(b, false);
-
-    b.frictionAir = 0.008;
-    b.restitution = 0.78;
-    b.friction = 0.025;
-
-    let vx = b.velocity.x + currentTilt.x * accelPower;
-    let vy = b.velocity.y + currentTilt.y * accelPower;
-
-    const speed = Math.hypot(vx, vy);
-    if (speed > maxSpeed) {
-      const scale = maxSpeed / speed;
-      vx *= scale;
-      vy *= scale;
-    }
-
-    Body.setVelocity(b, { x: vx, y: vy });
-
-    // Rodamiento angular realista: las bolas giran al rodar
-    const radius = Math.max(12, b.size * 0.42);
-    Body.setAngularVelocity(b, (vx / radius) * 0.32);
-  }
-}
-
-function applyTiltDeadzone(value, deadzone = 0.04) {
-  return Math.abs(value) < deadzone ? 0 : value;
-}
-
-function getScreenOrientationAngle() {
-  const raw =
-    screen.orientation && typeof screen.orientation.angle === 'number'
-      ? screen.orientation.angle
-      : typeof window.orientation === 'number'
-        ? window.orientation
-        : 0;
-  return ((raw % 360) + 360) % 360;
-}
-
-function compensateTiltForScreenAngle(tx, ty) {
-  const angle = getScreenOrientationAngle();
-  if (angle === 90) return { x: -ty, y: tx };
-  if (angle === 180) return { x: -tx, y: -ty };
-  if (angle === 270) return { x: ty, y: -tx };
-  return { x: tx, y: ty };
-}
-
-function handleOrientation(e) {
-  if (!isGyroActive) return;
-  const gamma = e.gamma; // inclinación lateral (-90 a 90)
-  const beta = e.beta;   // inclinación adelante/atrás (-180 a 180)
-  if (gamma === null || beta === null) return;
-
-  const radGamma = (gamma * Math.PI) / 180;
-  const radBeta = (beta * Math.PI) / 180;
-
-  const tx = applyTiltDeadzone(Math.max(-1.0, Math.min(1.0, Math.sin(radGamma) * 1.0)));
-  const isFlat = Math.abs(beta) < 20 && Math.abs(gamma) < 70;
-  const rawTy = isFlat
-    ? Math.sin(radBeta) * 1.0
-    : Math.sin(((beta - 32) * Math.PI) / 90) * 1.0;
-  const ty = applyTiltDeadzone(Math.max(-1.0, Math.min(1.0, rawTy)));
-
-  const compensated = compensateTiltForScreenAngle(tx, ty);
-  targetTilt.x = compensated.x;
-  targetTilt.y = compensated.y;
-
-  // Sacudida rápida por giro angular (umbral suavizado para evitar saltos al inclinar despacio)
-  const now = performance.now();
-  if (lastOrientTime > 0 && lastBeta !== null && lastGamma !== null) {
-    const dt = Math.max((now - lastOrientTime) / 1000, 0.012);
-    const speedGamma = (gamma - lastGamma) / dt;
-    const speedBeta = (beta - lastBeta) / dt;
-    const shakeSpeed = Math.hypot(speedGamma, speedBeta);
-    if (shakeSpeed > 180) {
-      const impulse = Math.min((shakeSpeed - 180) * 0.025, 14);
-      const dirX = speedGamma / shakeSpeed;
-      const dirY = speedBeta / shakeSpeed;
-      letterBodies.forEach(b => {
-        if (b === draggedBody) return;
-        Body.setVelocity(b, {
-          x: b.velocity.x + dirX * impulse * (0.85 + Math.random() * 0.3),
-          y: b.velocity.y + dirY * impulse * (0.85 + Math.random() * 0.3),
-        });
-      });
-    }
-  }
-  lastBeta = beta;
-  lastGamma = gamma;
-  lastOrientTime = now;
-}
-
-// Acelerómetro: detecta sacudidas reales por variación (delta) sin dispararse por la gravedad estática
-function handleMotion(e) {
-  if (!isGyroActive) return;
-  const linearAcc = e.acceleration;
-  const fallbackAcc = e.accelerationIncludingGravity;
-  const acc = linearAcc || fallbackAcc;
-  if (!acc) return;
-
-  const ax = acc.x ?? 0;
-  const ay = acc.y ?? 0;
-  const az = acc.z ?? 0;
-
-  let dx = ax;
-  let dy = ay;
-  if (!linearAcc) {
-    if (!lastMotionSample) {
-      lastMotionSample = { x: ax, y: ay, z: az };
-      return;
-    }
-    dx = ax - lastMotionSample.x;
-    dy = ay - lastMotionSample.y;
-    lastMotionSample = { x: ax, y: ay, z: az };
-  }
-
-  const mag = Math.hypot(dx, dy);
-  if (mag > 6.5) {
-    const shakePower = Math.min((mag - 6.5) * 0.9, 16);
-    const dirX = -dx / (mag || 1);
-    const dirY = dy / (mag || 1);
-    letterBodies.forEach(b => {
-      if (b === draggedBody) return;
-      Matter.Sleeping.set(b, false);
-      Body.setVelocity(b, {
-        x: b.velocity.x + dirX * shakePower * (0.85 + Math.random() * 0.3),
-        y: b.velocity.y + dirY * shakePower * (0.85 + Math.random() * 0.3),
-      });
-    });
-  }
-}
-
-// Fallback para escritorio: inclina la caja según la posición del ratón
-function handleDesktopMouseTilt(e) {
-  if (!isGyroActive) return;
-  targetTilt.x = (e.clientX / width - 0.5) * 2;
-  targetTilt.y = (e.clientY / height - 0.5) * 2;
-}
-
-// Sonido al chocar las canicas entre sí en modo relax
-Matter.Events.on(engine, 'collisionStart', (event) => {
-  if (!isGyroActive) return;
-  for (const pair of event.pairs) {
-    const a = pair.bodyA;
-    const b = pair.bodyB;
-    if (a && b && a.char && b.char) {
-      const relSpeed = Math.hypot(a.velocity.x - b.velocity.x, a.velocity.y - b.velocity.y);
-      if (relSpeed > 2.0) {
-        soundManager.playWoodGlassHit(relSpeed / 16);
-        break;
-      }
-    }
-  }
-});
-
-let shownRotateHint = false;
-
-async function lockPortraitForTablet() {
-  const isTouchDevice =
-    (typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(pointer: coarse)').matches) ||
-    'ontouchstart' in window;
-  if (!isTouchDevice) return;
-
-  try {
-    if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
-      await document.documentElement.requestFullscreen();
-    }
-  } catch {
-    // Algunos navegadores (iPadOS Safari) no permiten fullscreen programático
-  }
-
-  let locked = false;
-  try {
-    if (screen.orientation && typeof screen.orientation.lock === 'function') {
-      await screen.orientation.lock('portrait');
-      locked = true;
-    }
-  } catch {
-    locked = false;
-  }
-
-  if (!locked && !shownRotateHint) {
-    shownRotateHint = true;
-    setTimeout(() => {
-      if (isGyroActive) {
-        showRelaxToast('Consejo en tablet', 'Activa el bloqueo de rotación de tu tablet para jugar mejor');
-      }
-    }, 3600);
-  }
-}
-
-function releasePortraitLock() {
-  try {
-    if (screen.orientation && typeof screen.orientation.unlock === 'function') {
-      screen.orientation.unlock();
-    }
-  } catch {}
-  try {
-    if (document.fullscreenElement && document.exitFullscreen) {
-      document.exitFullscreen().catch(() => {});
-    }
-  } catch {}
-}
-
-async function enableGyro() {
-  const onGranted = () => {
-    cannon.setEnabled(false);
-    document.body.classList.remove('romper-cannon');
-    clearDropTimeouts();
-    draggedBody = null;
-    dragHistory = [];
-    isGyroActive = true;
-    targetTilt = { x: 0, y: 0.9 };
-    currentTilt = { x: 0, y: 0.9 };
-    lastBeta = null;
-    lastGamma = null;
-    lastOrientTime = 0;
-    lastMotionSample = null;
-    toggleGyro.classList.add('active');
-    toggleGyro.title = 'Modo actual: Pintar (clic para cambiar a Romper)';
-    toggleGyro.setAttribute('aria-label', 'Modo actual: Pintar');
-    // Modo relax / pintar: quitar ladrillos, suspender juego y cerrar modal de ranking
-    bricks = [];
-    shards = [];
-    game = { state: 'idle', score: 0, startTime: 0, elapsed: 0, throws: 0, lastRank: null };
-    closeGameOverModal();
-
-    window.addEventListener('deviceorientation', handleOrientation, true);
-    window.addEventListener('devicemotion', handleMotion, true);
-    window.addEventListener('mousemove', handleDesktopMouseTilt, true);
-
-    updateFooterHint();
-    if (letterBodies.length === 0) {
-      getLetterLayout().forEach((item) => spawnLetter(item.char, item.x, item.size));
-    }
-    startRelaxChallenge();
-    lockPortraitForTablet();
-  };
-
-  // En iOS 13+ solicitamos permiso de orientación
-  if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
-    try {
-      await DeviceOrientationEvent.requestPermission();
-      onGranted();
-    } catch (e) {
-      console.warn('Permiso giroscopio:', e);
-      onGranted();
-    }
-  } else {
-    onGranted();
-  }
+  letterBodies.forEach((body) => World.remove(world, body));
+  letterBodies = [];
+  bricks = [];
+  shards = [];
+  game = { state: 'idle', score: 0, startTime: 0, elapsed: 0, throws: 0, lastRank: null };
+  closeGameOverModal();
+  updateFooterHint();
+  startPaintGame();
 }
 
 function disableGyro({ restartSequence = true } = {}) {
   isGyroActive = false;
-  isVirtualTilting = false;
-  lastBeta = null;
-  lastGamma = null;
-  lastOrientTime = 0;
-  lastMotionSample = null;
-  relaxChallenge.active = false;
-  relaxChallenge.state = 'idle';
-  window.removeEventListener('deviceorientation', handleOrientation, true);
-  window.removeEventListener('devicemotion', handleMotion, true);
-  window.removeEventListener('mousemove', handleDesktopMouseTilt, true);
-  releasePortraitLock();
+  paintChallenge.active = false;
+  paintChallenge.state = 'idle';
+  paintPanel.hidden = true;
+  document.body.classList.remove('paint-mode');
   toggleGyro.classList.remove('active');
   toggleGyro.title = 'Modo actual: Romper (clic para cambiar a Pintar)';
-  toggleGyro.setAttribute('aria-label', 'Modo actual: Romper');
+  toggleGyro.setAttribute('aria-label', 'Modo actual: Romper; activa para cambiar a Pintar');
   engine.gravity.x = 0;
   engine.gravity.y = 1.25;
-  targetTilt = { x: 0, y: 0.9 };
-  currentTilt = { x: 0, y: 0.9 };
   letterBodies.forEach(b => {
     b.frictionAir = 0.01;
     b.restitution = 0.28;
@@ -2627,13 +2331,18 @@ function renderHomeRanking(gameMode = homeRankingGame, romperLevel = homeRanking
   homeRankingLevel = romperLevel;
 
   if (homeRankingTabs) {
-    homeRankingTabs.querySelectorAll('[role="tab"]').forEach((tab) => {
+    const tabs = [...homeRankingTabs.querySelectorAll('[role="tab"]')];
+    const selectedIndex = tabs.findIndex((tab) => tab.dataset.game === gameMode);
+    tabs.forEach((tab, index) => {
       const isSelected = tab.dataset.game === gameMode;
       tab.setAttribute('aria-selected', String(isSelected));
       tab.tabIndex = isSelected ? 0 : -1;
+      const position = (index - selectedIndex + tabs.length) % tabs.length;
+      tab.dataset.wheelPosition = position === 0 ? 'active'
+        : position === 1 ? 'next'
+          : position === tabs.length - 1 ? 'previous' : 'back';
       if (isSelected && homeRankingsPanel) {
         homeRankingsPanel.setAttribute('aria-labelledby', tab.id);
-        tab.scrollIntoView({ block: 'nearest', inline: 'nearest' });
       }
     });
   }
@@ -2676,7 +2385,38 @@ function closeHomeRankingsModal() {
 btnOpenRankings?.addEventListener('click', openHomeRankingsModal);
 btnRankingsBack?.addEventListener('click', closeHomeRankingsModal);
 
+let rankingWheelPointer = null;
+let rankingWheelSwiped = false;
+
+homeRankingTabs?.addEventListener('pointerdown', (event) => {
+  if (!event.isPrimary || (event.pointerType === 'mouse' && event.button !== 0)) return;
+  rankingWheelPointer = { id: event.pointerId, x: event.clientX, y: event.clientY };
+});
+
+window.addEventListener('pointerup', (event) => {
+  if (!rankingWheelPointer || event.pointerId !== rankingWheelPointer.id) return;
+  const deltaX = event.clientX - rankingWheelPointer.x;
+  const deltaY = event.clientY - rankingWheelPointer.y;
+  rankingWheelPointer = null;
+  if (Math.abs(deltaX) < 38 || Math.abs(deltaX) <= Math.abs(deltaY)) return;
+
+  const tabs = [...homeRankingTabs.querySelectorAll('[role="tab"]')];
+  const currentIndex = tabs.findIndex((tab) => tab.dataset.game === homeRankingGame);
+  const direction = deltaX < 0 ? 1 : -1;
+  const nextIndex = (currentIndex + direction + tabs.length) % tabs.length;
+  renderHomeRanking(tabs[nextIndex].dataset.game, homeRankingLevel);
+  tabs[nextIndex].focus({ preventScroll: true });
+  rankingWheelSwiped = true;
+  setTimeout(() => { rankingWheelSwiped = false; }, 0);
+});
+
+window.addEventListener('pointercancel', () => { rankingWheelPointer = null; });
+
 homeRankingTabs?.addEventListener('click', (e) => {
+  if (rankingWheelSwiped) {
+    rankingWheelSwiped = false;
+    return;
+  }
   const tab = e.target.closest('[role="tab"]');
   if (!tab || !tab.dataset.game) return;
   renderHomeRanking(tab.dataset.game, homeRankingLevel);
@@ -3073,15 +2813,15 @@ function exitToHome() {
 
   if (isGyroActive) {
     disableGyro({ restartSequence: false });
-  } else {
-    releasePortraitLock();
   }
 
   game.state = 'idle';
   cannon.setEnabled(false);
   document.body.classList.remove('romper-cannon');
-  relaxChallenge.active = false;
-  relaxChallenge.state = 'idle';
+  paintChallenge.active = false;
+  paintChallenge.state = 'idle';
+  paintPanel.hidden = true;
+  document.body.classList.remove('paint-mode');
   if (mathModal) mathModal.setAttribute('hidden', '');
   if (modalRankings) modalRankings.setAttribute('hidden', '');
   if (modalSelectMode) modalSelectMode.removeAttribute('hidden');
@@ -3094,7 +2834,7 @@ if (btnExitHome) {
 // Botón Replay
 document.getElementById('btn-replay').addEventListener('click', () => {
   if (isGyroActive) {
-    startRelaxChallenge();
+    startPaintGame();
   } else {
     startFallingSequence();
   }

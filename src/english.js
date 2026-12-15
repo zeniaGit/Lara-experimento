@@ -1,4 +1,15 @@
 import { saveRankingEntry } from './main.js';
+import { soundManager } from './audioManager.js';
+import bedAudioUrl from './assets/audio/english/bed.mp3?url';
+import chairAudioUrl from './assets/audio/english/chair.mp3?url';
+import lampAudioUrl from './assets/audio/english/lamp.mp3?url';
+import bookAudioUrl from './assets/audio/english/book.mp3?url';
+import clockAudioUrl from './assets/audio/english/clock.mp3?url';
+import doorAudioUrl from './assets/audio/english/door.mp3?url';
+import windowAudioUrl from './assets/audio/english/window.mp3?url';
+import mirrorAudioUrl from './assets/audio/english/mirror.mp3?url';
+import boxAudioUrl from './assets/audio/english/box.mp3?url';
+import teddyBearAudioUrl from './assets/audio/english/teddy-bear.mp3?url';
 
 const ROUND_SIZE = 10;
 const DECK_KEY = 'lara_english_deck_v1';
@@ -37,6 +48,18 @@ const scenes = [
 ];
 
 const cards = new Map();
+const spokenWordAudio = {
+  bed: bedAudioUrl,
+  chair: chairAudioUrl,
+  lamp: lampAudioUrl,
+  book: bookAudioUrl,
+  clock: clockAudioUrl,
+  door: doorAudioUrl,
+  window: windowAudioUrl,
+  mirror: mirrorAudioUrl,
+  box: boxAudioUrl,
+  'teddy bear': teddyBearAudioUrl,
+};
 for (const [word, translation, symbol] of objects) {
   const explanation = `${word} significa «${translation}».`;
   cards.set(`listen:${word}`, { kind: 'listen', answer: word, explanation });
@@ -113,8 +136,14 @@ let result = null;
 
 const speech = window.speechSynthesis;
 let activeSpeech = null;
+let activeWordAudio = null;
 
 function stopSpeech() {
+  if (activeWordAudio) {
+    activeWordAudio.pause();
+    activeWordAudio.currentTime = 0;
+    activeWordAudio = null;
+  }
   if (activeSpeech) {
     activeSpeech = null;
     speech.cancel();
@@ -128,6 +157,30 @@ function revealWord() {
 
 function speakWord() {
   stopSpeech();
+  const audioUrl = spokenWordAudio[currentCard.answer];
+  if (audioUrl) {
+    const audio = new Audio(audioUrl);
+    activeWordAudio = audio;
+    audio.onended = () => {
+      if (activeWordAudio === audio) activeWordAudio = null;
+    };
+    audio.onerror = () => {
+      if (activeWordAudio !== audio) return;
+      activeWordAudio = null;
+      speakWithSystemVoice();
+    };
+    audio.play().catch(() => {
+      if (activeWordAudio !== audio) return;
+      activeWordAudio = null;
+      speakWithSystemVoice();
+    });
+    return;
+  }
+
+  speakWithSystemVoice();
+}
+
+function speakWithSystemVoice() {
   if (!speech || typeof window.SpeechSynthesisUtterance !== 'function') {
     revealWord();
     return;
@@ -136,6 +189,12 @@ function speakWord() {
   const utterance = new SpeechSynthesisUtterance(currentCard.answer);
   utterance.lang = 'en-GB';
   utterance.rate = 0.85;
+  const englishVoice = speech.getVoices?.().find((voice) => voice.lang.toLowerCase().startsWith('en-gb'))
+    || speech.getVoices?.().find((voice) => voice.lang.toLowerCase().startsWith('en'));
+  if (englishVoice) {
+    utterance.voice = englishVoice;
+    utterance.lang = englishVoice.lang;
+  }
   activeSpeech = utterance;
   utterance.onend = () => {
     if (activeSpeech === utterance) activeSpeech = null;
@@ -165,7 +224,8 @@ function showCard() {
   clueText.lang = 'es';
   feedback.textContent = '';
   audioControls.hidden = !listening;
-  listenButton.disabled = !speech || typeof window.SpeechSynthesisUtterance !== 'function';
+  listenButton.disabled = !spokenWordAudio[currentCard.answer]
+    && (!speech || typeof window.SpeechSynthesisUtterance !== 'function');
   if (listening && listenButton.disabled) revealWord();
 
   nextButton.hidden = true;
@@ -194,13 +254,18 @@ function showCard() {
       if (word === currentCard.answer) {
         if (!review) score += 1;
         feedback.textContent = `¡Correcto! ${currentCard.explanation}`;
+        soundManager.playGlitter();
       } else {
         if (!review) missed.push(id);
         button.classList.add('incorrect');
         feedback.textContent = `Casi. ${currentCard.explanation}`;
+        soundManager.playWoodGlassHit(0.22);
       }
 
-      if (listening) revealWord();
+      if (listening) {
+        stopSpeech();
+        revealWord();
+      }
       if (!review) progress.textContent = `Ficha ${roundIndex + 1} de ${ROUND_SIZE} · Aciertos: ${score}`;
       nextButton.hidden = false;
       nextButton.focus();
@@ -209,6 +274,7 @@ function showCard() {
   }
   cardStartedAt = performance.now();
   progress.focus();
+  if (listening) speakWord();
 }
 
 function finishRound() {

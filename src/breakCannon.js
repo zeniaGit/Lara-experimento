@@ -30,7 +30,20 @@ export class Cannon {
   // `advance` promociona `next` a `current`, pero no valida que siga alcanzable.
   reload(scene) {
     // Los especiales son transitorios: nunca depender de ellos para la munición.
-    const letters = availableLetters({ ...scene, targets: scene.ammoTargets || scene.targets });
+    const targets = scene.ammoTargets || scene.targets;
+    const board = { ...scene, targets };
+    const aliveRows = [...new Set(targets
+      .filter((target) => target.alive && Number.isFinite(target.row))
+      .map((target) => target.row))]
+      .sort((a, b) => b - a);
+    const lowerRows = new Set(aliveRows.slice(0, 2));
+    const lowerRowLetters = availableLetters(
+      board,
+      (target) => lowerRows.size === 0 || lowerRows.has(target.row),
+    );
+    // Prioriza las dos filas más bajas, pero si están bloqueadas por la
+    // geometría, conserva munición que pueda alcanzar otro ladrillo real.
+    const letters = lowerRowLetters.length ? lowerRowLetters : availableLetters(board);
     const pick = () => letters[Math.floor(this.random() * letters.length)] || null;
     if (!letters.includes(this.current)) this.current = pick();
     if (!letters.includes(this.next)) this.next = pick();

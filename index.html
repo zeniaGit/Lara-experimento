@@ -34,10 +34,10 @@
       </div>
       <div class="hud-controls-col">
         <div class="toggles-cluster">
-          <!-- Toggle Giroscopio -->
-          <button id="toggle-gyro" class="toggle-btn" aria-label="Toggle Giroscopio" title="Giroscopio">
+          <!-- Selector de modo Pintar / Romper -->
+          <button id="toggle-gyro" class="toggle-btn" aria-label="Modo Pintar" title="Modo Pintar">
             <span class="icon">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/></svg>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 6 4 4"/><path d="m3 21 3.5-.8L20 6.7a2.1 2.1 0 0 0-3-3L3.8 17.5 3 21Z"/><path d="m12 8 4 4"/></svg>
             </span>
             <span class="toggle-switch"><span class="toggle-thumb"></span></span>
           </button>
@@ -76,14 +76,6 @@
     <div id="difficulty-popup" class="difficulty-toast" hidden>
       <span class="diff-level" id="diff-toast-level">NIVEL 1 · FÁCIL</span>
       <span class="diff-sub" id="diff-toast-sub">1 FILA · LETRAS GRANDES</span>
-    </div>
-
-    <!-- Popup de instrucciones del Modo Relax / Bolines -->
-    <div id="relax-popup" class="difficulty-toast" hidden>
-      <span class="diff-level" style="color: #66fcf1;">🎳 MODO RELAX · CANICAS</span>
-      <span class="diff-sub" style="font-size: 0.8rem; text-align: center; max-width: 270px; line-height: 1.4;">
-        Inclina el móvil o desliza la pantalla para rodar los bolines. ¡Agita para sacudir la caja!
-      </span>
     </div>
 
     <!-- Modal para crear nuevo nombre -->
@@ -164,7 +156,7 @@
           <div class="mode-card mode-card-paint">
             <div class="mode-card-icon">🎨</div>
             <h4>PINTAR</h4>
-            <p>Inclina la pantalla con pulso y supera 3 retos cambiando de color las letras contrarreloj.</p>
+            <p>Elige una pintura y desliza el pincel por las letras para colorearlas.</p>
             <button type="button" id="btn-choose-paint" class="modal-btn primary mode-select-btn">Jugar a Pintar</button>
           </div>
           <div class="mode-card mode-card-break">
@@ -181,9 +173,15 @@
           </div>
           <div class="mode-card">
             <div class="mode-card-icon" aria-hidden="true">🔤</div>
-            <h4>INGLÉS CON LARA</h4>
+            <h4>ENGLISH PRAC.</h4>
             <p>Escucha palabras, reconoce objetos y completa frases.</p>
-            <button type="button" id="btn-choose-english" class="modal-btn primary mode-select-btn">Jugar a Inglés</button>
+            <button type="button" id="btn-choose-english" class="modal-btn primary mode-select-btn">Jugar English Prac.</button>
+          </div>
+          <div class="mode-card mode-card-clock">
+            <div class="mode-card-icon" aria-hidden="true">⏰</div>
+            <h4>APRENDE LAS HORAS</h4>
+            <p>Descubre cómo se ve la misma hora en dos relojes.</p>
+            <button type="button" id="btn-choose-clock" class="modal-btn primary mode-select-btn">Ver los relojes</button>
           </div>
           <div class="mode-card mode-card-rankings">
             <div class="mode-card-icon">🏆</div>
@@ -207,13 +205,67 @@
       </div>
     </div>
 
+    <main id="paint-game" class="paint-game" hidden aria-labelledby="paint-title">
+      <div class="paint-game-shell">
+        <header class="paint-game-heading">
+          <div>
+            <p class="paint-kicker">TALLER DE LETRAS</p>
+            <h1 id="paint-title">¡Dale color a tu nombre!</h1>
+            <p class="paint-subtitle">Elige un color y pasa el pincel por cada letra.</p>
+          </div>
+          <div class="paint-progress-badge" aria-live="polite">
+            <span id="paint-progress-count">0 / 0</span>
+            <small>letras pintadas</small>
+          </div>
+        </header>
+
+        <section class="paint-task-card" aria-label="Instrucciones para pintar">
+          <span class="paint-task-icon" aria-hidden="true">🖌️</span>
+          <div class="paint-task-copy">
+            <strong id="paint-task-title">Tu pincel está listo</strong>
+            <span id="paint-task-hint">Toca una letra o desliza el pincel por varias.</span>
+          </div>
+          <div id="paint-current-color" class="paint-current-color" aria-live="polite">
+            <span class="paint-current-dot"></span>
+            <span>Morado</span>
+          </div>
+        </section>
+
+        <div class="paint-workspace">
+          <section class="paint-palette" role="group" aria-label="Elige un color">
+            <p class="paint-section-label">MI PALETA</p>
+            <div class="paint-swatches">
+              <button type="button" class="paint-color-btn" data-color="morado" aria-label="Pintura morada" aria-pressed="true"><span class="paint-swatch"></span><span>Morado</span></button>
+              <button type="button" class="paint-color-btn" data-color="amarillo" aria-label="Pintura amarilla" aria-pressed="false"><span class="paint-swatch"></span><span>Amarillo</span></button>
+              <button type="button" class="paint-color-btn" data-color="verde" aria-label="Pintura verde" aria-pressed="false"><span class="paint-swatch"></span><span>Verde</span></button>
+              <button type="button" class="paint-color-btn" data-color="azul" aria-label="Pintura azul" aria-pressed="false"><span class="paint-swatch"></span><span>Azul</span></button>
+              <button type="button" class="paint-color-btn" data-color="rojo" aria-label="Pintura roja" aria-pressed="false"><span class="paint-swatch"></span><span>Rojo</span></button>
+            </div>
+          </section>
+
+          <section class="paint-board-wrap" aria-label="Letras para colorear">
+            <div id="paint-letter-board" class="paint-letter-board"></div>
+          </section>
+        </div>
+
+        <footer class="paint-game-actions">
+          <div class="paint-edit-actions">
+            <button type="button" id="paint-undo" class="paint-action-button" disabled>↶ <span>Deshacer</span></button>
+            <button type="button" id="paint-clear" class="paint-action-button">Borrar colores</button>
+          </div>
+          <button type="button" id="paint-finish" class="paint-finish-button" disabled>¡Terminé!</button>
+          <p id="paint-live" class="visually-hidden" aria-live="polite"></p>
+        </footer>
+      </div>
+    </main>
+
     <!-- Modal de Rankings desde el inicio -->
     <div id="modal-rankings" class="modal-backdrop" hidden>
       <section class="modal-box rankings-modal-box" role="dialog" aria-modal="true" aria-labelledby="home-rankings-title">
         <div class="modal-header">
           <h3 id="home-rankings-title">🏆 RANKINGS</h3>
         </div>
-        <div id="home-ranking-tabs" class="ranking-tabs" role="tablist" aria-label="Rankings por juego">
+        <div id="home-ranking-tabs" class="ranking-tabs ranking-game-wheel" role="tablist" aria-label="Rankings por juego. Desliza o usa las flechas para girar">
           <button type="button" role="tab" id="home-tab-pintar" class="rank-tab-btn" data-game="pintar" aria-selected="true" tabindex="0">🎨 PINTAR</button>
           <button type="button" role="tab" id="home-tab-romper" class="rank-tab-btn" data-game="romper" aria-selected="false" tabindex="-1">🧱 ROMPER · CAÑÓN</button>
           <button type="button" role="tab" id="home-tab-mates" class="rank-tab-btn" data-game="mates" aria-selected="false" tabindex="-1">➗ MATES</button>
@@ -274,7 +326,7 @@
     </div>
     <div id="modal-english-game" class="modal-backdrop" hidden>
       <section class="modal-box math-game-box" role="dialog" aria-modal="true" aria-labelledby="english-title">
-        <div class="modal-header"><h3 id="english-title">INGLÉS CON LARA</h3></div>
+        <div class="modal-header"><h3 id="english-title">ENGLISH PRAC.</h3></div>
         <p id="english-progress" class="math-progress" tabindex="-1"></p>
         <p id="english-question" class="math-question"></p>
         <p id="english-clue" class="math-progress"></p>
@@ -297,7 +349,72 @@
         </div>
       </section>
     </div>
+    <div id="modal-clock-game" class="modal-backdrop clock-backdrop" hidden>
+      <section class="clock-game-panel" role="dialog" aria-modal="true" aria-labelledby="clock-title">
+        <header class="clock-game-header">
+          <div>
+            <p class="clock-eyebrow">⏰ JUGAMOS CON EL TIEMPO</p>
+            <h2 id="clock-title">¡Mira estos relojes!</h2>
+            <p class="clock-intro">Lee un reloj y ajusta el otro para que marque lo mismo.</p>
+          </div>
+          <button type="button" id="clock-back" class="clock-back-button">Volver</button>
+        </header>
+
+        <div class="clock-challenge" aria-live="polite">
+          <div class="clock-progress"><span>RETO</span><strong id="clock-progress">1 / 8</strong></div>
+          <p id="clock-instruction" class="clock-instruction">Copia la hora digital en el reloj de agujas.</p>
+        </div>
+
+        <main class="clock-demo" aria-label="Reloj digital y reloj analógico">
+          <section class="digital-clock-card" id="digital-clock-card" aria-labelledby="digital-clock-label">
+            <div class="clock-card-label" id="digital-clock-label"><span aria-hidden="true">✨</span> RELOJ DIGITAL</div>
+            <span class="clock-role" id="digital-role">TE DICE LA HORA</span>
+            <output class="digital-display" id="digital-time" aria-live="polite" aria-label="Hora digital">10:10</output>
+            <p class="digital-caption" id="digital-caption">Las horas y los minutos aparecen con números.</p>
+          </section>
+
+          <section class="analog-clock-card" id="analog-clock-card" aria-labelledby="analog-clock-label">
+            <div class="clock-card-label" id="analog-clock-label"><span aria-hidden="true">🧸</span> RELOJ DE AGUJAS</div>
+            <span class="clock-role" id="analog-role">AJUSTA LAS AGUJAS</span>
+            <div class="clock-face-shell">
+              <div id="clock-face" class="clock-face" role="img" aria-label="Reloj analógico: las diez y diez">
+                <div class="clock-ticks" id="clock-ticks" aria-hidden="true"></div>
+                <div class="clock-numbers" id="clock-numbers" aria-hidden="true"></div>
+                <div class="clock-hand clock-hour-hand" id="clock-hour-hand" aria-hidden="true"></div>
+                <div class="clock-hand clock-minute-hand" id="clock-minute-hand" aria-hidden="true"></div>
+                <div class="clock-center-cap" aria-hidden="true"></div>
+              </div>
+            </div>
+            <p class="analog-caption">La aguja corta marca la hora y la larga, los minutos.</p>
+          </section>
+        </main>
+
+        <section class="clock-controls" aria-label="Ajustar las agujas">
+          <fieldset class="clock-control-group">
+            <legend id="clock-hour-legend"><span class="control-emoji" aria-hidden="true">🟣</span> Aguja corta <span class="control-hint">(horas)</span></legend>
+            <button type="button" class="clock-step-button" data-clock-control="hour" data-step="-1" aria-label="Restar una hora">−</button>
+            <input id="clock-hour-slider" class="clock-slider hour-slider" type="range" min="1" max="12" step="1" value="10" aria-label="Ajustar hora" aria-valuetext="10 horas">
+            <output id="clock-hour-value" class="clock-value" for="clock-hour-slider">10</output>
+            <button type="button" class="clock-step-button" data-clock-control="hour" data-step="1" aria-label="Sumar una hora">+</button>
+          </fieldset>
+          <fieldset class="clock-control-group">
+            <legend id="clock-minute-legend"><span class="control-emoji" aria-hidden="true">🟠</span> Aguja larga <span class="control-hint">(minutos)</span></legend>
+            <button type="button" class="clock-step-button" data-clock-control="minute" data-step="-1" aria-label="Restar un cuarto de hora">−</button>
+            <input id="clock-minute-slider" class="clock-slider minute-slider" type="range" min="0" max="45" step="15" value="0" aria-label="Ajustar minutos" aria-valuetext="en punto">
+            <output id="clock-minute-value" class="clock-value" for="clock-minute-slider">00</output>
+            <button type="button" class="clock-step-button" data-clock-control="minute" data-step="1" aria-label="Sumar un cuarto de hora">+</button>
+          </fieldset>
+        </section>
+        <div id="clock-celebration" class="clock-celebration" aria-live="polite" hidden>
+          <p id="clock-time-caption" class="clock-time-caption">¡Buen trabajo!</p>
+          <p id="clock-success-detail" class="clock-success-detail"></p>
+          <button type="button" id="clock-next" class="clock-next-button" hidden>Siguiente reto</button>
+        </div>
+      </section>
+      <div id="clock-confetti" class="clock-confetti-layer" aria-hidden="true"></div>
+    </div>
   </div>
   <script type="module" src="./src/english.js"></script>
+  <script type="module" src="./src/clock.js"></script>
 </body>
 </html>
