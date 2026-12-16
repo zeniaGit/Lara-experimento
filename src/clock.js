@@ -1,4 +1,5 @@
 import { soundManager } from './audioManager.js';
+import { clockRoundScore, clockFinalScore } from './clockRules.js';
 
 const byId = (id) => document.getElementById(id);
 
@@ -55,6 +56,10 @@ let targetMinute = 0;
 let digitalTargetHasInput = false;
 let roundComplete = false;
 let finalScreen = false;
+let roundStartedAt = 0;
+let totalStartedAt = 0;
+let roundScores = [];
+let totalElapsed = 0;
 
 function makeClockFace() {
   const ticks = byId('clock-ticks');
@@ -201,6 +206,8 @@ function startRound() {
   }
 
   questionNumber += 1;
+  roundStartedAt = performance.now();
+  if (questionNumber === 1) totalStartedAt = roundStartedAt;
   direction = questionNumber % 2 === 1 ? 'digital-to-analog' : 'analog-to-digital';
   pickSourceTime();
   targetHour = 12;
@@ -249,6 +256,8 @@ function setConfetti() {
 function completeRound() {
   if (roundComplete) return;
   roundComplete = true;
+  const roundElapsed = Math.max(0, (performance.now() - roundStartedAt) / 1000);
+  roundScores.push(clockRoundScore(roundElapsed));
   controls.classList.add('is-locked');
   hourSlider.disabled = true;
   minuteSlider.disabled = true;
@@ -265,9 +274,11 @@ function completeRound() {
 
 function showFinalScreen() {
   finalScreen = true;
+  totalElapsed = Math.max(0, (performance.now() - totalStartedAt) / 1000);
   progress.textContent = `${ROUND_COUNT} / ${ROUND_COUNT}`;
   instruction.textContent = '¡Has superado todos los retos!';
-  successMessage.textContent = '¡Excelente! Eres un genio del tiempo.';
+  successMessage.textContent = `¡${clockFinalScore(roundScores)} puntos!`;
+  byId('clock-success-detail').textContent = `${totalElapsed.toFixed(1)} s en total · ${roundScores.length} retos completados.`;
   byId('clock-success-detail').textContent = `${timeText(sourceHour, sourceMinute)} · ${timeLabel(sourceHour, sourceMinute)}.`;
   celebration.hidden = false;
   nextButton.textContent = 'Jugar otra vez';
@@ -305,6 +316,8 @@ function openClock() {
   menu?.setAttribute('hidden', '');
   modal?.removeAttribute('hidden');
   questionNumber = 0;
+  roundScores = [];
+  totalElapsed = 0;
   controls.hidden = false;
   confettiLayer.replaceChildren();
   startRound();
@@ -321,6 +334,8 @@ function closeClock() {
 function onNext() {
   if (finalScreen) {
     questionNumber = 0;
+    roundScores = [];
+    totalElapsed = 0;
     controls.hidden = false;
     startRound();
     return;
