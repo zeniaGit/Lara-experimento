@@ -1257,6 +1257,15 @@ function preparePlayerScoreForm(slotEl, inputEl, setAvatar) {
   selfieManager.start(slotEl);
 }
 
+function prepareFreshPlayerScoreForm(slotEl, inputEl, setAvatar) {
+  setAvatar(null);
+  if (inputEl) {
+    inputEl.value = '';
+    setTimeout(() => inputEl.focus(), 60);
+  }
+  selfieManager.start(slotEl);
+}
+
 function showFormError(errorEl, message) {
   if (!errorEl) return;
   errorEl.textContent = message;
@@ -1287,7 +1296,7 @@ function openGameOverModal() {
     formScore.hidden = false;
     rankingBox.hidden = true;
     modalGameOver.removeAttribute('hidden');
-    preparePlayerScoreForm(scoreSelfieSlot, inputPlayerName, (av) => { pendingScoreAvatar = av; });
+    prepareFreshPlayerScoreForm(scoreSelfieSlot, inputPlayerName, (av) => { pendingScoreAvatar = av; });
     return;
   }
 
@@ -2020,15 +2029,18 @@ const PAINT_COLORS = [
 
 const paintPanel = document.getElementById('paint-game');
 const paintBoard = document.getElementById('paint-letter-board');
+const paintCanvasContext = paintBoard?.getContext('2d');
 const paintCount = document.getElementById('paint-progress-count');
 const paintTaskTitle = document.getElementById('paint-task-title');
 const paintTaskHint = document.getElementById('paint-task-hint');
 const paintCurrentColor = document.getElementById('paint-current-color');
 const paintUndoButton = document.getElementById('paint-undo');
 const paintClearButton = document.getElementById('paint-clear');
+const paintShareButton = document.getElementById('paint-share');
 const paintFinishButton = document.getElementById('paint-finish');
 const paintLive = document.getElementById('paint-live');
-const paintColorButtons = [...document.querySelectorAll('.paint-color-btn')];
+const paintColorButtons = [...document.querySelectorAll('[data-color]')];
+const paintBrushButtons = [...document.querySelectorAll('[data-brush]')];
 
 const paintChallenge = {
   active: false,
@@ -2036,28 +2048,44 @@ const paintChallenge = {
   tiles: [],
   history: [],
   selectedColor: 'morado',
+  selectedBrush: 'solid',
   startedAt: 0,
   totalTime: 0,
   score: 0,
 };
 
 let paintPointerId = null;
+let paintDrawing = false;
+let paintLastPoint = null;
+
+function resizePaintCanvas() {
+  if (!paintBoard || !paintCanvasContext) return;
+  const rect = paintBoard.getBoundingClientRect();
+  const ratio = window.devicePixelRatio || 1;
+  paintBoard.width = Math.max(1, Math.round(rect.width * ratio));
+  paintBoard.height = Math.max(1, Math.round(rect.height * ratio));
+  paintCanvasContext.setTransform(ratio, 0, 0, ratio, 0, 0);
+}
+
+function canvasPoint(event) {
+  const rect = paintBoard.getBoundingClientRect();
+  return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+}
 
 function selectedPaintColor() {
   return PAINT_COLORS.find((color) => color.name === paintChallenge.selectedColor) || PAINT_COLORS[0];
 }
 
 function updatePaintProgress() {
-  const paintedCount = paintChallenge.tiles.filter((tile) => tile.colorName).length;
-  const total = paintChallenge.tiles.length;
-  if (paintCount) paintCount.textContent = `${paintedCount} / ${total}`;
+  const paintedCount = paintChallenge.history.length;
+  if (paintCount) paintCount.textContent = `${paintedCount} trazos`;
   if (paintUndoButton) paintUndoButton.disabled = paintChallenge.history.length === 0 || paintChallenge.state !== 'playing';
   if (paintClearButton) {
     paintClearButton.disabled = paintedCount === 0 && paintChallenge.state === 'playing';
     paintClearButton.textContent = paintChallenge.state === 'won' ? 'Volver a pintar' : 'Borrar colores';
   }
   if (paintFinishButton) {
-    paintFinishButton.disabled = paintedCount !== total || total === 0 || paintChallenge.state !== 'playing';
+    paintFinishButton.disabled = paintedCount === 0 || paintChallenge.state !== 'playing';
     paintFinishButton.textContent = paintChallenge.state === 'won' ? '¡Obra terminada!' : '¡Terminé!';
   }
   if (paintCurrentColor) {
@@ -2089,6 +2117,9 @@ function renderPaintBoard() {
   if (!paintBoard) return;
   paintBoard.replaceChildren();
   paintChallenge.tiles = [];
+  resizePaintCanvas();
+  updatePaintProgress();
+  return;
   const activeWords = wordsList.filter((word) => word.active);
   const words = activeWords.length ? activeWords : [wordsList[0]];
 
@@ -2124,6 +2155,7 @@ function startPaintGame() {
   paintChallenge.state = 'playing';
   paintChallenge.history = [];
   paintChallenge.selectedColor = 'morado';
+  paintChallenge.selectedBrush = 'solid';
   paintChallenge.startedAt = performance.now();
   paintChallenge.totalTime = 0;
   paintChallenge.score = 0;
@@ -2131,7 +2163,7 @@ function startPaintGame() {
   paintPanel.hidden = false;
   document.body.classList.add('paint-mode');
   paintTaskTitle.textContent = 'Tu pincel está listo';
-  paintTaskHint.textContent = 'Elige un color y pinta todas las letras. Puedes deslizar por ellas.';
+  paintTaskHint.textContent = 'Elige un color y dibuja libremente.';
   paintLive.textContent = '';
   paintColorButtons.forEach((button) => {
     button.setAttribute('aria-pressed', String(button.dataset.color === paintChallenge.selectedColor));
@@ -2151,6 +2183,12 @@ paintColorButtons.forEach((button) => {
     updatePaintProgress();
   });
 });
+
+paintBrushButtons.forEach((button) => button.addEventListener('click', () => {
+  if (!paintChallenge.active || paintChallenge.state !== 'playing') return;
+  paintChallenge.selectedBrush = button.dataset.brush;
+  paintBrushButtons.forEach((candidate) => candidate.setAttribute('aria-pressed', String(candidate === button)));
+}));
 
 paintBoard?.addEventListener('pointerdown', (event) => {
   const button = event.target.closest('.paint-letter-tile');
@@ -2177,42 +2215,87 @@ window.addEventListener('pointerup', (event) => {
 });
 window.addEventListener('pointercancel', () => { paintPointerId = null; });
 
+paintBoard?.addEventListener('pointerdown', (event) => {
+  if (!paintChallenge.active || paintChallenge.state !== 'playing' || !event.isPrimary) return;
+  paintDrawing = true;
+  paintPointerId = event.pointerId;
+  paintLastPoint = canvasPoint(event);
+  paintChallenge.history.push({ image: paintCanvasContext.getImageData(0, 0, paintBoard.width, paintBoard.height) });
+  paintBoard.setPointerCapture?.(event.pointerId);
+  event.preventDefault();
+});
+
+paintBoard?.addEventListener('pointermove', (event) => {
+  if (!paintDrawing || event.pointerId !== paintPointerId) return;
+  const point = canvasPoint(event);
+  const color = selectedPaintColor();
+  paintCanvasContext.strokeStyle = color.swatch;
+  const brush = paintChallenge.selectedBrush;
+  paintCanvasContext.lineWidth = brush === 'fine' ? 5 : brush === 'chalk' ? 18 : 12;
+  paintCanvasContext.globalAlpha = brush === 'chalk' ? 0.35 : 1;
+  paintCanvasContext.setLineDash(brush === 'chalk' ? [2, 5] : []);
+  paintCanvasContext.lineCap = 'round';
+  paintCanvasContext.lineJoin = 'round';
+  paintCanvasContext.beginPath();
+  paintCanvasContext.moveTo(paintLastPoint.x, paintLastPoint.y);
+  paintCanvasContext.lineTo(point.x, point.y);
+  paintCanvasContext.stroke();
+  paintCanvasContext.globalAlpha = 1;
+  paintCanvasContext.setLineDash([]);
+  paintLastPoint = point;
+  updatePaintProgress();
+  event.preventDefault();
+});
+
+paintBoard?.addEventListener('pointerup', (event) => {
+  if (event.pointerId === paintPointerId) {
+    paintDrawing = false;
+    paintLastPoint = null;
+  }
+});
+
 paintUndoButton?.addEventListener('click', () => {
   const action = paintChallenge.history.pop();
   if (!action) return;
-  action.tile.colorName = action.previousColor;
-  if (action.previousColor) {
-    const color = PAINT_COLORS.find((entry) => entry.name === action.previousColor);
-    action.tile.button.classList.add('is-painted');
-    action.tile.button.style.setProperty('--tile-color', color.swatch);
-    action.tile.button.style.setProperty('--tile-ink', color.ink);
-    action.tile.button.style.setProperty('--tile-tint', color.tint);
-    action.tile.button.setAttribute('aria-label', `Letra ${action.tile.char} de ${action.tile.word}, pintada de ${color.label}`);
-  } else {
-    action.tile.button.classList.remove('is-painted');
-    action.tile.button.removeAttribute('style');
-    action.tile.button.setAttribute('aria-label', `Letra ${action.tile.char} de ${action.tile.word}, sin pintar`);
-  }
+  paintCanvasContext?.clearRect(0, 0, paintBoard.width, paintBoard.height);
+  if (paintChallenge.history.length) paintCanvasContext?.putImageData(paintChallenge.history[paintChallenge.history.length - 1].image, 0, 0);
   updatePaintProgress();
 });
 
 paintClearButton?.addEventListener('click', () => {
   if (paintChallenge.state === 'won') return startPaintGame();
-  paintChallenge.tiles.forEach((tile) => {
-    tile.colorName = null;
-    tile.button.classList.remove('is-painted');
-    tile.button.removeAttribute('style');
-    tile.button.setAttribute('aria-label', `Letra ${tile.char} de ${tile.word}, sin pintar`);
-  });
+  paintCanvasContext?.clearRect(0, 0, paintBoard.width, paintBoard.height);
   paintChallenge.history = [];
   paintTaskTitle.textContent = 'Todo listo para empezar';
-  paintTaskHint.textContent = 'Elige un color y pinta las letras a tu gusto.';
+  paintTaskHint.textContent = 'Elige un color y dibuja libremente.';
   updatePaintProgress();
 });
 
+paintShareButton?.addEventListener('click', async () => {
+  if (!paintBoard || !paintChallenge.history.length) return;
+  paintBoard.toBlob(async (blob) => {
+    if (!blob) return;
+    const file = new File([blob], 'mi-dibujo-lara.jpg', { type: 'image/jpeg' });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = file.name;
+    link.click();
+    URL.revokeObjectURL(link.href);
+    try {
+      if (navigator.share && (!navigator.canShare || navigator.canShare({ files: [file] }))) {
+        await navigator.share({ title: 'Mi dibujo', text: '¡Mira mi dibujo!', files: [file] });
+        return;
+      }
+    } catch (error) {
+      if (error?.name === 'AbortError') return;
+    }
+    paintTaskHint.textContent = 'JPEG descargado. Puedes adjuntarlo en WhatsApp.';
+  }, 'image/jpeg', 0.9);
+});
+
 paintFinishButton?.addEventListener('click', () => {
-  const paintedCount = paintChallenge.tiles.filter((tile) => tile.colorName).length;
-  if (paintChallenge.state !== 'playing' || paintedCount !== paintChallenge.tiles.length || paintedCount === 0) return;
+  const paintedCount = paintChallenge.history.length;
+  if (paintChallenge.state !== 'playing' || paintedCount === 0) return;
   paintChallenge.state = 'won';
   paintChallenge.totalTime = Math.max(0.1, (performance.now() - paintChallenge.startedAt) / 1000);
   const varietyBonus = new Set(paintChallenge.tiles.map((tile) => tile.colorName)).size * 100;
@@ -2302,7 +2385,7 @@ const btnChooseBreak = document.getElementById('btn-choose-break');
 if (btnChoosePaint) {
   btnChoosePaint.addEventListener('click', () => {
     if (modalSelectMode) modalSelectMode.setAttribute('hidden', '');
-    enableGyro();
+    openAddWordModal({ forPaint: true });
   });
 }
 
@@ -2723,7 +2806,7 @@ function toggleWord(wordId) {
   startFallingSequence();
 }
 
-function addNewWord(name) {
+function addNewWord(name, { startGame = true } = {}) {
   const cleanName = name.trim().toUpperCase().replace(/[^A-ZÁÉÍÓÚÑ]/g, '');
   if (!cleanName) return;
 
@@ -2741,7 +2824,7 @@ function addNewWord(name) {
   saveWords();
   renderWordButtons();
   showDifficultyToast();
-  startFallingSequence();
+  if (startGame) startFallingSequence();
 }
 
 // Modal para crear nuevo nombre
@@ -2751,9 +2834,11 @@ const btnCloseModal = document.getElementById('btn-close-modal');
 const btnCancelModal = document.getElementById('btn-cancel-modal');
 const formAddWord = document.getElementById('form-add-word');
 const inputWordName = document.getElementById('input-word-name');
+let wordEntryStartsPaint = false;
 
-function openAddWordModal() {
+function openAddWordModal({ forPaint = false } = {}) {
   if (!modalAddWord) return;
+  wordEntryStartsPaint = forPaint;
   cannon.cancel();
   modalAddWord.removeAttribute('hidden');
   inputWordName.value = '';
@@ -2768,7 +2853,12 @@ function closeAddWordModal() {
 
 if (btnAddWord) btnAddWord.addEventListener('click', openAddWordModal);
 if (btnCloseModal) btnCloseModal.addEventListener('click', closeAddWordModal);
-if (btnCancelModal) btnCancelModal.addEventListener('click', closeAddWordModal);
+if (btnCancelModal) btnCancelModal.addEventListener('click', () => {
+  const choosingPaint = wordEntryStartsPaint;
+  wordEntryStartsPaint = false;
+  closeAddWordModal();
+  if (choosingPaint) modalSelectMode?.removeAttribute('hidden');
+});
 
 if (modalAddWord) {
   modalAddWord.addEventListener('click', (e) => {
@@ -2789,8 +2879,12 @@ if (formAddWord) {
     e.preventDefault();
     const val = inputWordName.value;
     if (val && val.trim()) {
-      addNewWord(val);
+      addNewWord(val, { startGame: !wordEntryStartsPaint });
       closeAddWordModal();
+      if (wordEntryStartsPaint) {
+        wordEntryStartsPaint = false;
+        enableGyro();
+      }
     }
   });
 }

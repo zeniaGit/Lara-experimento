@@ -218,16 +218,16 @@
             <p class="paint-subtitle">Elige un color y pasa el pincel por cada letra.</p>
           </div>
           <div class="paint-progress-badge" aria-live="polite">
-            <span id="paint-progress-count">0 / 0</span>
-            <small>letras pintadas</small>
+            <span id="paint-progress-count">0 trazos</span>
+            <small>dibujos realizados</small>
           </div>
         </header>
 
         <section class="paint-task-card" aria-label="Instrucciones para pintar">
           <span class="paint-task-icon" aria-hidden="true">🖌️</span>
           <div class="paint-task-copy">
-            <strong id="paint-task-title">Tu pincel está listo</strong>
-            <span id="paint-task-hint">Toca una letra o desliza el pincel por varias.</span>
+            <strong id="paint-task-title">Tu lienzo está listo</strong>
+            <span id="paint-task-hint">Elige un color y dibuja libremente.</span>
           </div>
           <div id="paint-current-color" class="paint-current-color" aria-live="polite">
             <span class="paint-current-dot"></span>
@@ -245,10 +245,16 @@
               <button type="button" class="paint-color-btn" data-color="azul" aria-label="Pintura azul" aria-pressed="false"><span class="paint-swatch"></span><span>Azul</span></button>
               <button type="button" class="paint-color-btn" data-color="rojo" aria-label="Pintura roja" aria-pressed="false"><span class="paint-swatch"></span><span>Rojo</span></button>
             </div>
+            <p class="paint-section-label">PINCEL</p>
+            <div class="paint-swatches paint-brushes">
+              <button type="button" class="paint-color-btn" data-brush="solid" aria-pressed="true">● Suave</button>
+              <button type="button" class="paint-color-btn" data-brush="chalk" aria-pressed="false">▦ Tiza</button>
+              <button type="button" class="paint-color-btn" data-brush="fine" aria-pressed="false">╱ Fino</button>
+            </div>
           </section>
 
-          <section class="paint-board-wrap" aria-label="Letras para colorear">
-            <div id="paint-letter-board" class="paint-letter-board"></div>
+          <section class="paint-board-wrap" aria-label="Lienzo libre para dibujar">
+            <canvas id="paint-letter-board" class="paint-canvas" aria-label="Lienzo de dibujo libre"></canvas>
           </section>
         </div>
 
@@ -256,6 +262,7 @@
           <div class="paint-edit-actions">
             <button type="button" id="paint-undo" class="paint-action-button" disabled>↶ <span>Deshacer</span></button>
             <button type="button" id="paint-clear" class="paint-action-button">Borrar colores</button>
+            <button type="button" id="paint-share" class="paint-action-button">Guardar / compartir JPEG</button>
           </div>
           <button type="button" id="paint-finish" class="paint-finish-button" disabled>¡Terminé!</button>
           <p id="paint-live" class="visually-hidden" aria-live="polite"></p>
