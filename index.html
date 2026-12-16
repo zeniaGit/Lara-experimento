@@ -119,6 +119,10 @@
             placeholder="Tu nombre..."
             maxlength="10"
             autocomplete="off"
+            inputmode="text"
+            autocapitalize="characters"
+            spellcheck="false"
+            enterkeyhint="done"
             required
           />
           <p id="score-save-error" class="form-error" role="alert" hidden></p>
@@ -306,6 +310,10 @@
             maxlength="10"
             autocomplete="off"
             aria-label="Tu nombre"
+            inputmode="text"
+            autocapitalize="characters"
+            spellcheck="false"
+            enterkeyhint="done"
             required
           />
           <p id="math-save-error" class="form-error" role="alert" hidden></p>
@@ -339,7 +347,8 @@
         <p id="english-feedback" class="math-feedback" aria-live="polite"></p>
         <form id="english-score-form" class="modal-form" hidden>
           <input id="english-player-name" class="modal-input" type="text" maxlength="10"
-            aria-label="Tu nombre para el ranking" placeholder="Tu nombre..." required />
+            aria-label="Tu nombre para el ranking" placeholder="Tu nombre..." inputmode="text"
+            autocapitalize="characters" spellcheck="false" enterkeyhint="done" required />
           <button type="submit" class="modal-btn primary">Guardar en el ranking</button>
         </form>
         <div class="modal-actions math-actions">
