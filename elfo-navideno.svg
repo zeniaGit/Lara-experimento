@@ -1,24 +1,58 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 560" role="img" aria-labelledby="title desc">
-  <title id="title">Elfo navideño alto de trazo simple</title>
-  <desc id="desc">Elfo navideño estilizado, alto y delgado, con gorro rojo, orejas grandes, cuerpo rojo, piernas rayadas y botas negras.</desc>
-  <g stroke="#263d5a" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M150 80L116 25Q150 35 184 25Z" fill="#d8323d"/>
-    <path d="M116 25Q150 35 184 25" fill="none" stroke="#fffaf0" stroke-width="15"/>
-    <circle cx="150" cy="21" r="13" fill="#fffaf0"/>
-    <path d="M104 116Q65 89 35 105q22 48 69 42" fill="#f2a06f"/>
-    <path d="M196 116q39-27 69-11-22 48-69 42" fill="#f2a06f"/>
-    <ellipse cx="150" cy="138" rx="54" ry="61" fill="#f2a06f"/>
-    <path d="M112 112q38-36 76 0" fill="none" stroke="#6d463b" stroke-width="13"/>
-    <ellipse cx="130" cy="137" rx="7" ry="10" fill="#263d5a"/>
-    <ellipse cx="170" cy="137" rx="7" ry="10" fill="#263d5a"/>
-    <path d="M143 165q7 8 14 0" fill="none"/>
-    <path d="M101 190Q150 174 199 190l18 166q-67 25-134 0Z" fill="#d8323d"/>
-    <path d="M111 199l-25 115q-7 22-25 25M189 199l25 115q7 22 25 25" fill="none" stroke="#f2a06f" stroke-width="16"/>
-    <path d="M126 238h48M122 274h56M119 310h62" fill="none" stroke="#fffaf0" stroke-width="10"/>
-    <path d="M124 356v133M176 356v133" fill="none" stroke="#f2a06f" stroke-width="25"/>
-    <path d="M124 378h0M124 410h0M124 442h0M176 378h0M176 410h0M176 442h0" stroke="#d8323d" stroke-width="25"/>
-    <path d="M111 480q13 13 27 0v42h-42q-3-18 15-42Z" fill="#202b3c"/>
-    <path d="M162 480q13 13 27 0v42h15q3-18-15-42Z" fill="#202b3c"/>
-    <path d="M111 480q13 13 27 0M162 480q13 13 27 0" fill="none" stroke="#fffaf0" stroke-width="7"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 620" role="img" aria-labelledby="title desc">
+  <title id="title">Elfo navideño chico de trazo simple</title>
+  <desc id="desc">Elfo chico, alto y delgado, con gorro navideño rojo bien colocado, medias a rayas y zapatos completos tipo bufón.</desc>
+  <style>
+    #elf-body { transform-box: fill-box; transform-origin: center bottom; animation: elfBody 1.8s ease-in-out infinite; }
+    #elf-left-arm { transform-box: fill-box; transform-origin: 100% 20%; animation: elfLeftArm 1.7s ease-in-out infinite; }
+    #elf-right-arm { transform-box: fill-box; transform-origin: 0% 20%; animation: elfRightArm 1.7s ease-in-out infinite .12s; }
+    #elf-pompom { transform-box: fill-box; transform-origin: center bottom; animation: elfPompom 1.1s ease-in-out infinite; }
+    @keyframes elfBody { 0%,100% { transform: rotate(-1deg); } 50% { transform: rotate(1deg) translateY(-2px); } }
+    @keyframes elfLeftArm { 0%,100% { transform: rotate(3deg); } 50% { transform: rotate(-8deg); } }
+    @keyframes elfRightArm { 0%,100% { transform: rotate(-3deg); } 50% { transform: rotate(8deg); } }
+    @keyframes elfPompom { 0%,100% { transform: rotate(-8deg); } 50% { transform: rotate(10deg) translateY(2px); } }
+    @media (prefers-reduced-motion: reduce) { #elf-body, #elf-left-arm, #elf-right-arm, #elf-pompom { animation: none; } }
+  </style>
+  <g stroke="#24364d" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Orejas y cabeza -->
+    <path d="M112 164Q86 143 73 116Q82 158 112 190" fill="#f2a06f"/>
+    <path d="M208 164Q234 143 247 116Q238 158 208 190" fill="#f2a06f"/>
+    <ellipse cx="160" cy="175" rx="57" ry="67" fill="#f2a06f"/>
+    <path d="M120 144Q160 105 200 144" fill="none" stroke="#674136" stroke-width="14"/>
+
+    <!-- Gorro delante de la cabeza: cubre ligeramente la parte superior -->
+    <path d="M102 117L137 27Q143 13 154 27L207 117Q155 101 102 117Z" fill="#d9323d"/>
+    <path d="M102 111Q155 96 207 111L205 132Q155 117 104 132Z" fill="#fffaf0"/>
+    <circle id="elf-pompom" cx="145" cy="22" r="16" fill="#fffaf0"/>
+
+    <circle cx="139" cy="174" r="7" fill="#24364d"/>
+    <circle cx="181" cy="174" r="7" fill="#24364d"/>
+    <path d="M151 203Q160 211 169 203" fill="none"/>
+
+    <!-- Jersey y brazos -->
+    <path d="M108 239Q160 220 212 239L230 403Q160 427 90 403Z" fill="#d9323d"/>
+    <g id="elf-left-arm">
+      <path d="M112 250L73 364Q67 380 51 388" fill="none" stroke="#f2a06f" stroke-width="18"/>
+      <path d="M48 374Q39 371 35 379Q32 386 39 390Q31 393 36 401Q41 406 49 400Q45 410 53 412Q61 412 61 402Q67 407 72 401Q76 394 68 388Q62 383 57 378Z" fill="#fffaf0"/>
+    </g>
+    <g id="elf-right-arm">
+      <path d="M208 250L247 364Q253 380 269 388" fill="none" stroke="#f2a06f" stroke-width="18"/>
+      <path d="M272 374Q281 371 285 379Q288 386 281 390Q289 393 284 401Q279 406 271 400Q275 410 267 412Q259 412 259 402Q253 407 248 401Q244 394 252 388Q258 383 263 378Z" fill="#fffaf0"/>
+    </g>
+    <path d="M125 292Q160 305 195 292" fill="none" stroke="#fffaf0" stroke-width="10"/>
+    <path d="M121 330Q160 343 199 330" fill="none" stroke="#fffaf0" stroke-width="10"/>
+    <path d="M112 395H208" fill="none" stroke="#24364d" stroke-width="12"/>
+
+    <!-- Dos piernas completas con medias a rayas -->
+    <path d="M122 405V535" fill="none" stroke="#fffaf0" stroke-width="29"/>
+    <path d="M198 405V535" fill="none" stroke="#fffaf0" stroke-width="29"/>
+    <path d="M108 432H136M108 469H136M108 506H136M184 432H212M184 469H212M184 506H212" stroke="#d9323d" stroke-width="10"/>
+    <path d="M108 450H136M108 487H136M184 450H212M184 487H212" stroke="#fffaf0" stroke-width="10"/>
+
+    <!-- Dos zapatos de bufón completos, uno por pie -->
+    <path d="M108 526Q122 538 136 526L143 567Q132 581 111 575L72 573Q62 566 73 557Z" fill="#202b3c"/>
+    <path d="M184 526Q198 538 212 526L247 557Q258 566 248 573L209 575Q188 581 177 567Z" fill="#202b3c"/>
+    <path d="M78 558Q91 566 105 558M215 558Q229 566 242 558" fill="none" stroke="#d9323d" stroke-width="7"/>
+    <circle cx="69" cy="560" r="5" fill="#f2c14e"/>
+    <circle cx="251" cy="560" r="5" fill="#f2c14e"/>
   </g>
 </svg>
