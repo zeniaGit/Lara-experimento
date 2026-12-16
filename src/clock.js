@@ -69,7 +69,10 @@ function makeClockFace() {
   for (let value = 1; value <= 12; value += 1) {
     const number = document.createElement('span');
     const angle = (value * 30 - 90) * (Math.PI / 180);
-    const radius = 37.5;
+    // Los números deben sentarse cerca de las marcas, no en un círculo
+    // interior demasiado pequeño. El porcentaje se calcula sobre la esfera
+    // real del reloj y se mantiene centrado en todos los tamaños.
+    const radius = 43;
     number.className = 'clock-number';
     number.textContent = String(value);
     number.style.left = `${50 + Math.cos(angle) * radius}%`;

@@ -1957,26 +1957,54 @@ html, body {
 }
 
 @media (max-width: 640px) {
-  .clock-game-panel { border-radius: 22px; }
-  .clock-demo { gap: 15px; }
-  .clock-face-shell { width: min(78vw, 330px); }
-  .clock-face { --tick-radius: min(32vw, 136px); }
-  .clock-controls { grid-template-columns: 1fr; gap: 9px; margin-top: 17px; }
-  .clock-control-group { grid-template-columns: 42px minmax(0, 1fr) 40px 42px; padding: 9px 11px; }
+  .clock-game-panel { border-radius: 22px; padding: 14px 12px 12px; }
+  .clock-game-header { gap: 8px; margin-bottom: 9px; }
+  .clock-game-header h2 { font-size: 1.35rem; }
+  .clock-intro { margin-top: 4px; font-size: .78rem; }
+  .clock-challenge { gap: 8px; margin-bottom: 9px; padding: 7px 8px; }
+  .clock-instruction { font-size: .78rem; }
+  .clock-demo {
+    display: grid;
+    grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr);
+    align-items: start;
+    gap: 8px;
+  }
+  .digital-clock-card { width: 100%; padding: 9px 6px 8px; border-radius: 14px; }
+  .clock-card-label { font-size: .62rem; letter-spacing: .08em; }
+  .clock-role { margin-top: 5px; padding: 3px 5px; font-size: .58rem; letter-spacing: .05em; }
+  .digital-display {
+    min-width: 0;
+    width: 100%;
+    margin: 6px 0 5px;
+    padding: 4px 3px 5px;
+    border-width: 3px;
+    font-size: clamp(1.35rem, 8vw, 2rem);
+    letter-spacing: .03em;
+  }
+  .digital-caption, .analog-caption { font-size: .66rem; }
+  .analog-clock-card { gap: 4px; }
+  .clock-face-shell { width: min(38vw, 175px); padding: 7px; border-width: 3px; }
+  .clock-face-shell::before { width: 28px; height: 13px; top: -13px; border-width: 3px; }
+  .clock-face { --tick-radius: min(17vw, 76px); border-width: 3px; }
+  .clock-number { font-size: .8rem; }
+  .clock-controls { grid-template-columns: 1fr; gap: 6px; margin-top: 9px; }
+  .clock-control-group { grid-template-columns: 34px minmax(0, 1fr) 32px 34px; gap: 5px; padding: 6px; }
+  .clock-control-group legend { font-size: .68rem; }
+  .clock-step-button { width: 34px; height: 34px; }
 }
 
 @media (max-width: 380px) {
-  .clock-game-header { flex-direction: column; }
-  .clock-back-button { align-self: flex-end; min-height: 38px; }
+  .clock-game-header { flex-direction: row; }
+  .clock-back-button { align-self: auto; min-height: 34px; padding: 6px 10px; }
   .clock-intro { font-size: .82rem; }
-  .clock-face-shell { width: min(82vw, 275px); }
-  .clock-face { --tick-radius: min(31vw, 112px); }
+  .clock-face-shell { width: min(38vw, 145px); }
+  .clock-face { --tick-radius: min(17vw, 62px); }
   .clock-control-group { grid-template-columns: 38px minmax(0, 1fr) 34px 38px; gap: 6px; }
-  .clock-step-button { width: 38px; height: 40px; }
-  .clock-value { min-width: 34px; }
+  .clock-step-button { width: 34px; height: 34px; }
+  .clock-value { min-width: 30px; }
 }
 
-@media (max-width: 760px) {
+@media (min-width: 641px) and (max-width: 760px) {
   .clock-game-panel { padding: 18px; }
   .clock-game-header { margin-bottom: 13px; }
   .clock-challenge { margin-bottom: 12px; padding: 8px 11px; }
