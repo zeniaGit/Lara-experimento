@@ -16,6 +16,7 @@ const digitalRole = byId('digital-role');
 const analogRole = byId('analog-role');
 const digitalCaption = byId('digital-caption');
 const instruction = byId('clock-instruction');
+const speakButton = byId('clock-speak');
 const progress = byId('clock-progress');
 const hourSlider = byId('clock-hour-slider');
 const minuteSlider = byId('clock-minute-slider');
@@ -105,6 +106,16 @@ function timeText(hour, minute) {
 
 function timeLabel(hour, minute) {
   return spokenTime(hour, minute).replace(/[¡!]/g, '');
+}
+
+function speakChallengeTime() {
+  if (!('speechSynthesis' in window) || !('SpeechSynthesisUtterance' in window)) return;
+  window.speechSynthesis.cancel();
+  const utterance = new SpeechSynthesisUtterance(timeLabel(sourceHour, sourceMinute));
+  utterance.lang = 'es-ES';
+  utterance.rate = 0.82;
+  utterance.pitch = 1.05;
+  window.speechSynthesis.speak(utterance);
 }
 
 function setControlLabels() {
@@ -207,6 +218,7 @@ function startRound() {
   modal.querySelectorAll('.clock-step-button').forEach((button) => { button.disabled = false; });
   setControlLabels();
   renderTime();
+  window.setTimeout(speakChallengeTime, 180);
 }
 
 function setConfetti() {
@@ -300,6 +312,7 @@ function openClock() {
 }
 
 function closeClock() {
+  if ('speechSynthesis' in window) window.speechSynthesis.cancel();
   modal?.setAttribute('hidden', '');
   menu?.removeAttribute('hidden');
   openButton?.focus();
@@ -321,6 +334,7 @@ backButton?.addEventListener('click', closeClock);
 hourSlider?.addEventListener('input', updateFromSlider);
 minuteSlider?.addEventListener('input', updateFromSlider);
 nextButton?.addEventListener('click', onNext);
+speakButton?.addEventListener('click', speakChallengeTime);
 
 modal?.addEventListener('click', (event) => {
   if (event.target === modal) closeClock();

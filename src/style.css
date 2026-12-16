@@ -1591,6 +1591,21 @@ html, body {
   font-weight: 700;
 }
 
+.clock-speak-button {
+  flex: 0 0 auto;
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 2px solid #c9baf4;
+  border-radius: 12px;
+  color: #61499a;
+  background: #fff;
+  font: 700 .78rem var(--font-ui);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.clock-speak-button:hover { background: #f0ebff; }
+
 .clock-back-button {
   min-width: 76px;
   min-height: 44px;
