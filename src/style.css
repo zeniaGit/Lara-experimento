@@ -25,6 +25,44 @@ html, body {
   font-family: var(--font-ui);
 }
 
+.holiday-elf {
+  position: fixed;
+  z-index: 240;
+  width: clamp(92px, 17vw, 170px);
+  height: auto;
+  pointer-events: none;
+  filter: drop-shadow(0 8px 8px rgba(32, 52, 80, .2));
+}
+
+.holiday-elf img { display: block; width: 100%; height: auto; }
+.holiday-elf--peek { left: -1.5%; bottom: 8%; animation: elfPeek 4.4s ease-in-out both; }
+.holiday-elf--drop { left: 50%; top: -34%; transform: translateX(-50%); animation: elfDrop 5.2s cubic-bezier(.2, .75, .3, 1) both; }
+.holiday-elf--wave { right: -1.5%; top: 24%; animation: elfWave 4.4s ease-in-out both; }
+
+@keyframes elfPeek {
+  0%, 100% { transform: translateX(-72%) rotate(-7deg); }
+  18%, 72% { transform: translateX(0) rotate(3deg); }
+  40% { transform: translateX(0) rotate(-3deg) translateY(-8px); }
+}
+
+@keyframes elfDrop {
+  0% { top: -34%; transform: translateX(-50%) rotate(-8deg); }
+  48% { top: 15%; transform: translateX(-50%) rotate(5deg); }
+  58% { top: 12%; transform: translateX(-50%) rotate(-3deg) scaleY(.88); }
+  72% { top: 15%; transform: translateX(-50%) rotate(2deg) scaleY(1); }
+  100% { top: -34%; transform: translateX(-50%) rotate(8deg); }
+}
+
+@keyframes elfWave {
+  0%, 100% { transform: translateX(72%) rotate(5deg); }
+  18%, 74% { transform: translateX(0) rotate(-2deg); }
+  38% { transform: translateX(0) rotate(6deg) translateY(-7px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .holiday-elf { display: none !important; }
+}
+
 #app {
   position: relative;
   width: 100%;

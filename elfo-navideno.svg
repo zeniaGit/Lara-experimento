@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 560" role="img" aria-labelledby="title desc">
+  <title id="title">Elfo navideño alto de trazo simple</title>
+  <desc id="desc">Elfo navideño estilizado, alto y delgado, con gorro rojo, orejas grandes, cuerpo rojo, piernas rayadas y botas negras.</desc>
+  <g stroke="#263d5a" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M150 80L116 25Q150 35 184 25Z" fill="#d8323d"/>
+    <path d="M116 25Q150 35 184 25" fill="none" stroke="#fffaf0" stroke-width="15"/>
+    <circle cx="150" cy="21" r="13" fill="#fffaf0"/>
+    <path d="M104 116Q65 89 35 105q22 48 69 42" fill="#f2a06f"/>
+    <path d="M196 116q39-27 69-11-22 48-69 42" fill="#f2a06f"/>
+    <ellipse cx="150" cy="138" rx="54" ry="61" fill="#f2a06f"/>
+    <path d="M112 112q38-36 76 0" fill="none" stroke="#6d463b" stroke-width="13"/>
+    <ellipse cx="130" cy="137" rx="7" ry="10" fill="#263d5a"/>
+    <ellipse cx="170" cy="137" rx="7" ry="10" fill="#263d5a"/>
+    <path d="M143 165q7 8 14 0" fill="none"/>
+    <path d="M101 190Q150 174 199 190l18 166q-67 25-134 0Z" fill="#d8323d"/>
+    <path d="M111 199l-25 115q-7 22-25 25M189 199l25 115q7 22 25 25" fill="none" stroke="#f2a06f" stroke-width="16"/>
+    <path d="M126 238h48M122 274h56M119 310h62" fill="none" stroke="#fffaf0" stroke-width="10"/>
+    <path d="M124 356v133M176 356v133" fill="none" stroke="#f2a06f" stroke-width="25"/>
+    <path d="M124 378h0M124 410h0M124 442h0M176 378h0M176 410h0M176 442h0" stroke="#d8323d" stroke-width="25"/>
+    <path d="M111 480q13 13 27 0v42h-42q-3-18 15-42Z" fill="#202b3c"/>
+    <path d="M162 480q13 13 27 0v42h15q3-18-15-42Z" fill="#202b3c"/>
+    <path d="M111 480q13 13 27 0M162 480q13 13 27 0" fill="none" stroke="#fffaf0" stroke-width="7"/>
+  </g>
+</svg>
