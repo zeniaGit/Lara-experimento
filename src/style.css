@@ -1331,7 +1331,28 @@ html, body {
   gap: 10px;
 }
 
-.paint-edit-actions { display: flex; gap: 8px; }
+.paint-edit-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+@media (max-width: 1024px) {
+  .paint-game { inset: 64px 12px 12px; }
+  .paint-game-shell { padding: 14px; gap: 10px; }
+  .paint-palette { overflow-y: auto; justify-content: flex-start; }
+  .paint-game-actions { flex-wrap: wrap; }
+}
+
+@media (max-width: 900px) {
+  .paint-workspace {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .paint-palette { padding: 10px 12px; }
+  .paint-swatches {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .paint-color-btn { min-height: 38px; padding: 5px 10px; }
+}
 
 .paint-action-button,
 .paint-finish-button {
