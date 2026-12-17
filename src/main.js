@@ -2058,18 +2058,33 @@ const paintChallenge = {
 let paintPointerId = null;
 let paintDrawing = false;
 let paintLastPoint = null;
+let paintBoardRect = null;
+const MAX_PAINT_HISTORY = 15;
 
 function resizePaintCanvas() {
   if (!paintBoard || !paintCanvasContext) return;
   const rect = paintBoard.getBoundingClientRect();
-  const ratio = window.devicePixelRatio || 1;
-  paintBoard.width = Math.max(1, Math.round(rect.width * ratio));
-  paintBoard.height = Math.max(1, Math.round(rect.height * ratio));
+  if (!rect.width || !rect.height) return;
+  const ratio = Math.min(window.devicePixelRatio || 1, 2);
+  const nextWidth = Math.max(1, Math.round(rect.width * ratio));
+  const nextHeight = Math.max(1, Math.round(rect.height * ratio));
+  if (paintBoard.width === nextWidth && paintBoard.height === nextHeight) return;
+  let snapshot = null;
+  if (paintBoard.width > 1 && paintBoard.height > 1 && paintChallenge.history.length > 0) {
+    snapshot = document.createElement('canvas');
+    snapshot.width = paintBoard.width;
+    snapshot.height = paintBoard.height;
+    snapshot.getContext('2d')?.drawImage(paintBoard, 0, 0);
+  }
+  paintBoard.width = nextWidth;
+  paintBoard.height = nextHeight;
   paintCanvasContext.setTransform(ratio, 0, 0, ratio, 0, 0);
+  if (snapshot) {
+    paintCanvasContext.drawImage(snapshot, 0, 0, rect.width, rect.height);
+  }
 }
 
-function canvasPoint(event) {
-  const rect = paintBoard.getBoundingClientRect();
+function canvasPoint(event, rect = paintBoardRect || paintBoard.getBoundingClientRect()) {
   return { x: event.clientX - rect.left, y: event.clientY - rect.top };
 }
 
@@ -2191,60 +2206,48 @@ paintBrushButtons.forEach((button) => button.addEventListener('click', () => {
   paintBrushButtons.forEach((candidate) => candidate.setAttribute('aria-pressed', String(candidate === button)));
 }));
 
-paintBoard?.addEventListener('pointerdown', (event) => {
-  const button = event.target.closest('.paint-letter-tile');
-  if (!button || !event.isPrimary || (event.pointerType === 'mouse' && event.button !== 0)) return;
-  paintPointerId = event.pointerId;
-  event.preventDefault();
-  paintTile(paintChallenge.tiles[Number(button.dataset.tileIndex)]);
-});
-
-paintBoard?.addEventListener('pointerover', (event) => {
-  if (paintPointerId !== event.pointerId) return;
-  const button = event.target.closest('.paint-letter-tile');
-  if (button) paintTile(paintChallenge.tiles[Number(button.dataset.tileIndex)]);
-});
-
-paintBoard?.addEventListener('click', (event) => {
-  const button = event.target.closest('.paint-letter-tile');
-  if (!button || event.detail !== 0) return; // Teclado/tecnología de asistencia; el puntero pinta al apoyarse.
-  paintTile(paintChallenge.tiles[Number(button.dataset.tileIndex)]);
-});
-
 window.addEventListener('pointerup', (event) => {
-  if (paintPointerId === event.pointerId) paintPointerId = null;
+  if (paintPointerId === event.pointerId) {
+    paintPointerId = null;
+    paintDrawing = false;
+    paintLastPoint = null;
+  }
 });
-window.addEventListener('pointercancel', () => { paintPointerId = null; });
+window.addEventListener('pointercancel', () => {
+  paintPointerId = null;
+  paintDrawing = false;
+  paintLastPoint = null;
+});
 
 paintBoard?.addEventListener('pointerdown', (event) => {
   if (!paintChallenge.active || paintChallenge.state !== 'playing' || !event.isPrimary) return;
   paintDrawing = true;
   paintPointerId = event.pointerId;
-  paintLastPoint = canvasPoint(event);
+  paintBoardRect = paintBoard.getBoundingClientRect();
+  paintLastPoint = canvasPoint(event, paintBoardRect);
   paintChallenge.history.push({ image: paintCanvasContext.getImageData(0, 0, paintBoard.width, paintBoard.height) });
-  paintBoard.setPointerCapture?.(event.pointerId);
-  event.preventDefault();
-});
-
-paintBoard?.addEventListener('pointermove', (event) => {
-  if (!paintDrawing || event.pointerId !== paintPointerId) return;
-  const point = canvasPoint(event);
+  if (paintChallenge.history.length > MAX_PAINT_HISTORY) paintChallenge.history.shift();
   const color = selectedPaintColor();
-  paintCanvasContext.strokeStyle = color.swatch;
   const brush = paintChallenge.selectedBrush;
+  paintCanvasContext.strokeStyle = color.swatch;
   paintCanvasContext.lineWidth = brush === 'fine' ? 5 : brush === 'chalk' ? 18 : 12;
   paintCanvasContext.globalAlpha = brush === 'chalk' ? 0.35 : 1;
   paintCanvasContext.setLineDash(brush === 'chalk' ? [2, 5] : []);
   paintCanvasContext.lineCap = 'round';
   paintCanvasContext.lineJoin = 'round';
+  paintBoard.setPointerCapture?.(event.pointerId);
+  updatePaintProgress();
+  event.preventDefault();
+});
+
+paintBoard?.addEventListener('pointermove', (event) => {
+  if (!paintDrawing || event.pointerId !== paintPointerId) return;
+  const point = canvasPoint(event, paintBoardRect);
   paintCanvasContext.beginPath();
   paintCanvasContext.moveTo(paintLastPoint.x, paintLastPoint.y);
   paintCanvasContext.lineTo(point.x, point.y);
   paintCanvasContext.stroke();
-  paintCanvasContext.globalAlpha = 1;
-  paintCanvasContext.setLineDash([]);
   paintLastPoint = point;
-  updatePaintProgress();
   event.preventDefault();
 });
 
@@ -2252,6 +2255,9 @@ paintBoard?.addEventListener('pointerup', (event) => {
   if (event.pointerId === paintPointerId) {
     paintDrawing = false;
     paintLastPoint = null;
+    paintCanvasContext.globalAlpha = 1;
+    paintCanvasContext.setLineDash([]);
+    updatePaintProgress();
   }
 });
 
