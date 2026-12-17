@@ -2037,6 +2037,7 @@ const paintCurrentColor = document.getElementById('paint-current-color');
 const paintUndoButton = document.getElementById('paint-undo');
 const paintClearButton = document.getElementById('paint-clear');
 const paintShareButton = document.getElementById('paint-share');
+const paintFullscreenButton = document.getElementById('paint-fullscreen');
 const paintFinishButton = document.getElementById('paint-finish');
 const paintLive = document.getElementById('paint-live');
 const paintColorButtons = [...document.querySelectorAll('[data-color]')];
@@ -2293,20 +2294,26 @@ paintShareButton?.addEventListener('click', async () => {
   }, 'image/jpeg', 0.9);
 });
 
+paintFullscreenButton?.addEventListener('click', () => {
+  if (!paintPanel) return;
+  const isFull = paintPanel.classList.toggle('is-fullscreen');
+  paintFullscreenButton.innerHTML = isFull ? '✕ <span>Salir</span>' : '⛶ <span>Pantalla completa</span>';
+  paintFullscreenButton.setAttribute('aria-pressed', String(isFull));
+  requestAnimationFrame(() => {
+    resizePaintCanvas();
+    if (typeof redrawPaintStrokes === 'function') redrawPaintStrokes();
+  });
+});
+
 paintFinishButton?.addEventListener('click', () => {
   const paintedCount = paintChallenge.history.length;
   if (paintChallenge.state !== 'playing' || paintedCount === 0) return;
   paintChallenge.state = 'won';
-  paintChallenge.totalTime = Math.max(0.1, (performance.now() - paintChallenge.startedAt) / 1000);
-  const varietyBonus = new Set(paintChallenge.tiles.map((tile) => tile.colorName)).size * 100;
-  const speedBonus = Math.max(0, Math.round((120 - paintChallenge.totalTime) * 4));
-  paintChallenge.score = 1000 + varietyBonus + speedBonus;
-  paintTaskTitle.textContent = '¡Qué bonito! Has pintado todas las letras.';
-  paintTaskHint.textContent = 'Tu obra está lista. Guarda tu resultado en el ranking.';
-  paintLive.textContent = '¡Muy bien! Has pintado todas las letras.';
+  paintTaskTitle.textContent = '¡Qué obra tan bonita!';
+  paintTaskHint.textContent = 'Puedes guardarla en JPEG o pulsar "Volver a pintar".';
+  paintLive.textContent = '¡Muy bien! Has terminado tu dibujo.';
   updatePaintProgress();
   soundManager.playVictory();
-  openGameOverModal();
 });
 
 function updateFooterHint() {
@@ -2314,8 +2321,8 @@ function updateFooterHint() {
   const tickerText = document.querySelector('.ticker-text');
   if (!hintEl) return;
   if (isGyroActive) {
-    hintEl.textContent = 'Elige un color y pasa el pincel por las letras.';
-    if (tickerText) tickerText.textContent = '✦ TALLER DE LETRAS · COLOREA CON TU PALETA ✦';
+    hintEl.textContent = 'Elige un color y un pincel para dibujar libremente.';
+    if (tickerText) tickerText.textContent = '✦ PIZARRA DE DIBUJO · DIBUJA SIN LÍMITES ✦';
   } else {
     hintEl.textContent = 'Mantén, desliza para apuntar y suelta para disparar.';
     if (tickerText) tickerText.textContent = '✦ JUEGA HASTA QUE TU MAMI O PAPI TE DEJE ✦';
